@@ -5,6 +5,15 @@ import { PaperSoundEngine } from './sound.js';
 import { SUPPORTED_LANGS, t, translateGenre } from './i18n.js';
 import { loadSavedBooks, saveFullBook } from './storage.js';
 import { importBookFile, parsePlainTextBook } from './fileImporter.js';
+import {
+  fetchOnlineBookClient,
+  searchOnlineArchiveClient,
+  translateTextsClient,
+} from './clientBackend.js';
+
+const IS_STATIC_HOST =
+  window.location.hostname.endsWith('github.io') ||
+  window.location.protocol === 'file:';
 
 const STORAGE_KEYS = {
   PROGRESS: 'folio_progress_v1',
@@ -364,15 +373,26 @@ async function translateSinglePage(page, targetLang, sourceLang) {
 
   const promise = (async () => {
     try {
-      const res = await fetch('/api/translate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ texts, targetLang, sourceLang }),
-      });
-      if (!res.ok) return;
-      const data = await res.json();
-      const tr = data.translations || [];
-      if (tr.length >= 3) {
+      let tr = null;
+      if (!IS_STATIC_HOST) {
+        try {
+          const res = await fetch('/api/translate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ texts, targetLang, sourceLang }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            tr = data.translations || null;
+          }
+        } catch {
+          // Fallback to client CORS translation
+        }
+      }
+      if (!tr) {
+        tr = await translateTextsClient(texts, targetLang, sourceLang);
+      }
+      if (tr && tr.length >= 3) {
         page.setTranslatedContent(targetLang, {
           titleText: tr[0] || page.bookTitle,
           chapLabelText: tr[1] || page.chapterLabel,
@@ -683,11 +703,25 @@ async function searchOnlineArchive(query) {
   els.bookGrid.innerHTML = `<div class="empty-state" style="grid-column:1/-1;padding:36px;">${escapeHtml(t(state.prefs.uiLang, 'onlineLoadingBtn'))}</div>`;
 
   try {
-    const res = await fetch(
-      `/api/online/search?q=${encodeURIComponent(cleanQ)}&lang=${encodeURIComponent(state.filterBookTextLang)}`
-    );
-    const data = await res.json();
-    const mapped = (data.results || []).map((item) => {
+    let rawResults = null;
+    if (!IS_STATIC_HOST) {
+      try {
+        const res = await fetch(
+          `/api/online/search?q=${encodeURIComponent(cleanQ)}&lang=${encodeURIComponent(state.filterBookTextLang)}`
+        );
+        if (res.ok) {
+          const data = await res.json();
+          rawResults = data.results || [];
+        }
+      } catch {
+        // Fallback to client CORS search
+      }
+    }
+    if (!rawResults) {
+      rawResults = await searchOnlineArchiveClient(cleanQ, state.filterBookTextLang);
+    }
+
+    const mapped = rawResults.map((item) => {
       const id =
         item.source === 'kk-abai-qara-soz'
           ? 'online-kk-abai-qara-soz'
@@ -750,27 +784,49 @@ async function openCatalogBook(bookId) {
     showLoadingOverlay(locMeta.title);
 
     try {
-      const fetchUrl =
-        `/api/online/fetch?source=${encodeURIComponent(catalogMeta.source)}` +
-        `&id=${encodeURIComponent(catalogMeta.externalId)}` +
-        `&title=${encodeURIComponent(locMeta.title)}` +
-        `&author=${encodeURIComponent(locMeta.author)}` +
-        `&lang=${encodeURIComponent(catalogMeta.bookLanguage || 'en')}`;
+      let fetchedBook = null;
 
-      const res = await fetch(fetchUrl);
-      const data = await res.json();
-      if (!res.ok || !data.book || !data.book.chapters?.length) {
-        throw new Error(data.error || 'Book content unavailable');
+      if (!IS_STATIC_HOST) {
+        try {
+          const fetchUrl =
+            `/api/online/fetch?source=${encodeURIComponent(catalogMeta.source)}` +
+            `&id=${encodeURIComponent(catalogMeta.externalId)}` +
+            `&title=${encodeURIComponent(locMeta.title)}` +
+            `&author=${encodeURIComponent(locMeta.author)}` +
+            `&lang=${encodeURIComponent(catalogMeta.bookLanguage || 'en')}`;
+
+          const res = await fetch(fetchUrl);
+          if (res.ok) {
+            const data = await res.json();
+            if (data.book?.chapters?.length) fetchedBook = data.book;
+          }
+        } catch {
+          // Fallback to direct client CORS archive fetch
+        }
+      }
+
+      if (!fetchedBook) {
+        fetchedBook = await fetchOnlineBookClient(
+          catalogMeta.source,
+          catalogMeta.externalId,
+          locMeta.title,
+          locMeta.author,
+          catalogMeta.bookLanguage || 'en'
+        );
+      }
+
+      if (!fetchedBook || !fetchedBook.chapters?.length) {
+        throw new Error('Book content unavailable');
       }
 
       // Preserve our rich curated cover, genre, and localized metadata alongside the complete chapters!
       fullBook = {
-        ...data.book,
+        ...fetchedBook,
         id: catalogMeta.id,
-        genre: catalogMeta.genre || data.book.genre,
-        cover: catalogMeta.cover || data.book.cover,
-        year: catalogMeta.year || data.book.year,
-        bookLanguage: catalogMeta.bookLanguage || data.book.language,
+        genre: catalogMeta.genre || fetchedBook.genre,
+        cover: catalogMeta.cover || fetchedBook.cover,
+        year: catalogMeta.year || fetchedBook.year,
+        bookLanguage: catalogMeta.bookLanguage || fetchedBook.language,
         translations: catalogMeta.translations || undefined,
       };
 
@@ -1276,20 +1332,22 @@ function bindEvents() {
     if (!file) return;
     try {
       let parsed = null;
-      // Prefer fast server-side Node parser (saves permanently into user_books/ with real 3D cover!)
-      try {
-        const upRes = await fetch(`/api/upload-book?name=${encodeURIComponent(file.name)}`, {
-          method: 'POST',
-          body: file,
-        });
-        if (upRes.ok) {
-          const upData = await upRes.json();
-          if (upData.book?.chapters?.length) {
-            parsed = upData.book;
+      // Prefer fast server-side Node parser when running with local/cloud server; skip cleanly on GitHub Pages
+      if (!IS_STATIC_HOST) {
+        try {
+          const upRes = await fetch(`/api/upload-book?name=${encodeURIComponent(file.name)}`, {
+            method: 'POST',
+            body: file,
+          });
+          if (upRes.ok) {
+            const upData = await upRes.json();
+            if (upData.book?.chapters?.length) {
+              parsed = upData.book;
+            }
           }
+        } catch {
+          // Fallback to browser parser
         }
-      } catch {
-        // Fallback to browser parser
       }
 
       if (!parsed) {
@@ -1434,6 +1492,7 @@ function bindEvents() {
 // ============================================================================
 
 async function loadLocalUserBooksFolder() {
+  if (IS_STATIC_HOST) return;
   try {
     const res = await fetch('/api/local-books');
     if (!res.ok) return;
