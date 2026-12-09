@@ -1,0 +1,10 @@
+{
+  "name": "folio-interactive-book-reader",
+  "version": "1.0.0",
+  "description": "An interactive web book reader with realistic 3D forward and reverse page-turning physics and a curated literary catalog.",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "license": "MIT"
+}
