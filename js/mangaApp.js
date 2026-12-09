@@ -6,10 +6,12 @@ import {
   renderMangaPanelPageHtml,
 } from './mangaData.js';
 import { PaperSoundEngine } from './sound.js';
+import { translateTextsClient } from './clientBackend.js';
 
 const PREFS_KEY = 'folio_prefs_v2';
 const MANGA_DB = 'folio_manga_uploads_db';
 const MANGA_STORE = 'series';
+const ANILIST_CACHE_KEY = 'folio_anilist_top50_v1';
 
 function readPrefs() {
   try {
@@ -37,8 +39,170 @@ function escapeHtml(str = '') {
     .replace(/"/g, '&quot;');
 }
 
+function stripHtmlTags(html = '') {
+  return String(html || '')
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+}
+
 // ============================================================================
-// INDEXEDDB FOR USER-UPLOADED .CBZ / IMAGE MANGA
+// ANILIST PUBLIC GRAPHQL API (25 Top Korean Manhwa + 25 Top Japanese Manga = 50!)
+// ============================================================================
+
+const ANILIST_ENDPOINT = 'https://graphql.anilist.co';
+
+const TOP50_QUERY = `
+query {
+  manhwa: Page(page: 1, perPage: 25) {
+    media(type: MANGA, countryOfOrigin: KR, sort: POPULARITY_DESC, isAdult: false) {
+      id
+      countryOfOrigin
+      status
+      chapters
+      averageScore
+      genres
+      description(asHtml: false)
+      siteUrl
+      title { english romaji native }
+      coverImage { large color }
+      bannerImage
+      externalLinks { site url }
+    }
+  }
+  manga: Page(page: 1, perPage: 25) {
+    media(type: MANGA, countryOfOrigin: JP, sort: POPULARITY_DESC, isAdult: false) {
+      id
+      countryOfOrigin
+      status
+      chapters
+      averageScore
+      genres
+      description(asHtml: false)
+      siteUrl
+      title { english romaji native }
+      coverImage { large color }
+      bannerImage
+      externalLinks { site url }
+    }
+  }
+}
+`;
+
+const SEARCH_QUERY = `
+query ($search: String) {
+  Page(page: 1, perPage: 30) {
+    media(type: MANGA, search: $search, sort: POPULARITY_DESC, isAdult: false) {
+      id
+      countryOfOrigin
+      status
+      chapters
+      averageScore
+      genres
+      description(asHtml: false)
+      siteUrl
+      title { english romaji native }
+      coverImage { large color }
+      bannerImage
+      externalLinks { site url }
+    }
+  }
+}
+`;
+
+function mapAniListMedia(m) {
+  const isKr = m.countryOfOrigin === 'KR';
+  const title = m.title?.english || m.title?.romaji || m.title?.native || 'Untitled';
+  const nativeTitle =
+    m.title?.native && m.title.native !== title
+      ? `${m.title.romaji || ''}${m.title.romaji && m.title.native ? ' · ' : ''}${m.title.native}`
+      : m.title?.romaji || '';
+
+  return {
+    id: `anilist-${m.id}`,
+    isAniList: true,
+    format: isKr ? 'manhwa' : 'manga',
+    country: m.countryOfOrigin || 'JP',
+    title,
+    nativeTitle,
+    author: isKr ? 'Korean Manhwa (Webtoon)' : 'Japanese Manga',
+    genre: m.genres?.[0] || (isKr ? 'Action' : 'Adventure'),
+    genres: m.genres || [],
+    rating: m.averageScore ? (m.averageScore / 10).toFixed(1) : null,
+    status: m.status || 'RELEASING',
+    totalPublishedChapters: m.chapters || null,
+    synopsis: stripHtmlTags(m.description || ''),
+    coverImage: m.coverImage?.large || null,
+    bannerImage: m.bannerImage || null,
+    accentColor: m.coverImage?.color || (isKr ? '#38bdf8' : '#f43f5e'),
+    siteUrl: m.siteUrl || '',
+    externalLinks: (m.externalLinks || []).slice(0, 5),
+    chapters: [],
+  };
+}
+
+async function fetchAniListTop50() {
+  // Use 6-hour localStorage cache for instant reload
+  try {
+    const cachedRaw = localStorage.getItem(ANILIST_CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (Date.now() - cached.savedAt < 6 * 3600 * 1000 && cached.items?.length >= 40) {
+        return cached.items;
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  const res = await fetch(ANILIST_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: TOP50_QUERY }),
+  });
+  if (!res.ok) throw new Error(`AniList HTTP ${res.status}`);
+  const data = await res.json();
+
+  const kr = (data?.data?.manhwa?.media || []).map(mapAniListMedia);
+  const jp = (data?.data?.manga?.media || []).map(mapAniListMedia);
+
+  // Interleave Manhwa (KR) & Manga (JP) nicely so both shine immediately!
+  const interleaved = [];
+  const maxLen = Math.max(kr.length, jp.length);
+  for (let i = 0; i < maxLen; i++) {
+    if (kr[i]) interleaved.push(kr[i]);
+    if (jp[i]) interleaved.push(jp[i]);
+  }
+
+  try {
+    localStorage.setItem(
+      ANILIST_CACHE_KEY,
+      JSON.stringify({ savedAt: Date.now(), items: interleaved })
+    );
+  } catch {
+    // ignore quota
+  }
+
+  return interleaved;
+}
+
+async function searchAniListLive(query) {
+  const res = await fetch(ANILIST_ENDPOINT, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ query: SEARCH_QUERY, variables: { search: query } }),
+  });
+  if (!res.ok) return [];
+  const data = await res.json();
+  return (data?.data?.Page?.media || []).map(mapAniListMedia);
+}
+
+// ============================================================================
+// INDEXEDDB FOR USER-UPLOADED .CBZ / IMAGE CHAPTERS (STANDALONE OR PER-SERIES)
 // ============================================================================
 
 function openMangaDb() {
@@ -61,7 +225,8 @@ async function loadUploadedManga() {
     return await new Promise((resolve, reject) => {
       const tx = db.transaction(MANGA_STORE, 'readonly');
       const req = tx.objectStore(MANGA_STORE).getAll();
-      req.onsuccess = () => resolve((req.result || []).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)));
+      req.onsuccess = () =>
+        resolve((req.result || []).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0)));
       req.onerror = () => reject(req.error);
     });
   } catch {
@@ -121,7 +286,7 @@ async function extractCbzImages(file) {
     const nlen = view.getUint16(cd + 28, true);
     const elen = view.getUint16(cd + 30, true);
     const clen = view.getUint16(cd + 32, true);
-    const lh = view.getUint32(cd + 42);
+    const lh = view.getUint32(cd + 42, true);
     const name = dec.decode(bytes.subarray(cd + 46, cd + 46 + nlen));
     cd += 46 + nlen + elen + clen;
 
@@ -187,11 +352,15 @@ const state = {
   lang: ['kk', 'ru', 'en'].includes(prefs.uiLang) ? prefs.uiLang : 'kk',
   filter: 'all',
   search: '',
-  uploadedSeries: [],
+  aniListTop50: [],
+  aniListSearchResults: null,
+  aniListLoading: true,
+  uploadedSeriesMap: new Map(), // seriesId -> saved series with `.chapters`
+  activeDetailSeries: null,
   activeSeries: null,
   activeChapterIdx: 0,
-  mode: 'webtoon', // 'webtoon' | 'page3d'
-  direction: 'rtl', // 'rtl' (Japanese manga) | 'ltr'
+  mode: 'webtoon',
+  direction: 'rtl',
   pageIdx: 0,
   isAnimating3d: false,
   pendingPages: [],
@@ -248,6 +417,22 @@ const els = {
   cbzFiles: document.getElementById('cbz-files'),
   cbzStatus: document.getElementById('cbz-status'),
 
+  // Detail modal
+  detailBackdrop: document.getElementById('series-detail-backdrop'),
+  closeDetailBtn: document.getElementById('close-detail-modal'),
+  detailBanner: document.getElementById('detail-banner'),
+  detailCover: document.getElementById('detail-cover'),
+  detailBadges: document.getElementById('detail-badges'),
+  detailTitle: document.getElementById('detail-title'),
+  detailNative: document.getElementById('detail-native'),
+  detailGenres: document.getElementById('detail-genres'),
+  detailDesc: document.getElementById('detail-desc'),
+  detailTranslateBtn: document.getElementById('detail-translate-btn'),
+  detailChapterFile: document.getElementById('detail-chapter-file'),
+  detailChaptersList: document.getElementById('detail-chapters-list'),
+  detailLinksWrap: document.getElementById('detail-links-wrap'),
+  detailLinks: document.getElementById('detail-links'),
+
   toast: document.getElementById('m-toast'),
 };
 
@@ -256,11 +441,49 @@ function showToast(msg) {
   els.toast.textContent = msg;
   els.toast.classList.remove('hidden');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2400);
+  toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 2600);
 }
 
-function getAllSeries() {
-  return [...state.uploadedSeries, ...MANGA_CATALOG];
+function getAllCatalogSeries() {
+  if (state.aniListSearchResults) {
+    return state.aniListSearchResults.map(mergeAttachedChapters);
+  }
+  const seen = new Set();
+  const list = [];
+
+  // 1. Standalone user-uploaded series first
+  for (const saved of state.uploadedSeriesMap.values()) {
+    if (!saved.isAniList && !seen.has(saved.id)) {
+      seen.add(saved.id);
+      list.push(saved);
+    }
+  }
+
+  // 2. Our 6 immediately readable Original Illustrated Series (flagship ready-to-read!)
+  for (const orig of MANGA_CATALOG) {
+    seen.add(orig.id);
+    list.push({ ...orig, isOriginal: true });
+  }
+
+  // 3. AniList Top 50 Popular Manga & Manhwa (merged with any user-attached chapters!)
+  for (const ani of state.aniListTop50) {
+    if (!seen.has(ani.id)) {
+      seen.add(ani.id);
+      list.push(mergeAttachedChapters(ani));
+    }
+  }
+
+  return list;
+}
+
+function mergeAttachedChapters(series) {
+  const saved = state.uploadedSeriesMap.get(series.id);
+  if (!saved || !saved.chapters?.length) return series;
+  return {
+    ...series,
+    hasUserChapters: true,
+    chapters: saved.chapters,
+  };
 }
 
 function locSeries(s) {
@@ -302,20 +525,26 @@ function renderHero() {
       <span class="manga-format-badge badge-manhwa">MANHWA</span>
     </div>
   `;
-  els.heroReadBtn.onclick = () => openSeries(feat.id);
-  els.heroPoster.querySelector('.m-hero-card-3d').onclick = () => openSeries(feat.id);
+  els.heroReadBtn.onclick = () => openSeriesReader(feat.id);
+  els.heroPoster.querySelector('.m-hero-card-3d').onclick = () => openSeriesReader(feat.id);
 }
 
 function renderCatalog() {
+  if (state.aniListLoading && state.aniListTop50.length === 0 && state.filter === 'all') {
+    els.grid.innerHTML = `<div class="m-empty" style="grid-column:1/-1;">${escapeHtml(mt(state.lang, 'loadingCatalog'))}</div>`;
+    return;
+  }
+
   const q = state.search.trim().toLowerCase();
-  const list = getAllSeries()
+  const list = getAllCatalogSeries()
     .filter((s) => {
       if (state.filter === 'manhwa' && s.format !== 'manhwa') return false;
       if (state.filter === 'manga' && s.format !== 'manga') return false;
-      if (state.filter === 'uploaded' && !s.isUploaded) return false;
-      if (!q) return true;
+      if (state.filter === 'originals' && !s.isOriginal) return false;
+      if (state.filter === 'uploaded' && !s.isUploaded && !s.hasUserChapters) return false;
+      if (!q || state.aniListSearchResults) return true;
       const loc = locSeries(s);
-      return `${loc.title} ${loc.author} ${loc.synopsis} ${s.genre} ${mGenre(state.lang, s.genre)}`
+      return `${loc.title} ${s.nativeTitle || ''} ${loc.author} ${loc.synopsis} ${(s.genres || []).join(' ')} ${s.genre || ''}`
         .toLowerCase()
         .includes(q);
     })
@@ -330,14 +559,35 @@ function renderCatalog() {
   els.empty.classList.add('hidden');
   const chWord = mt(state.lang, 'episodesShort');
   const readWord = mt(state.lang, 'readNow');
+  const detailsWord = mt(state.lang, 'detailOpenSeries');
 
   els.grid.innerHTML = list
     .map((s) => {
       const badgeCls = s.format === 'manga' ? 'badge-manga' : 'badge-manhwa';
-      const badgeTxt = s.format === 'manga' ? 'MANGA · RTL' : 'MANHWA';
-      const totalPages = s.chapters.reduce((sum, c) => sum + c.pages.length, 0);
+      const badgeTxt = s.isOriginal
+        ? s.format === 'manga'
+          ? 'ORIGINAL · MANGA'
+          : 'ORIGINAL · MANHWA'
+        : s.format === 'manga'
+          ? 'MANGA · JP'
+          : 'MANHWA · KR';
+
+      let footLeft = '';
+      let footCta = `${readWord} →`;
+
+      if (s.isOriginal || s.isUploaded) {
+        const totalPages = (s.chapters || []).reduce((sum, c) => sum + c.pages.length, 0);
+        footLeft = `${s.chapters.length} ${chWord} • ${totalPages} ${mt(state.lang, 'pagesShort')}`;
+      } else if (s.hasUserChapters) {
+        footLeft = `${s.chapters.length} ${mt(state.lang, 'detailChaptersCount')}`;
+      } else {
+        const pubCh = s.totalPublishedChapters ? `${s.totalPublishedChapters} ${chWord}` : mt(state.lang, s.status === 'FINISHED' ? 'statusFinished' : 'statusReleasing');
+        footLeft = pubCh;
+        footCta = `${detailsWord} →`;
+      }
+
       return `
-        <article class="manga-card" data-open-manga="${s.id}" tabindex="0" role="button">
+        <article class="manga-card" data-card-id="${s.id}" tabindex="0" role="button">
           <div class="manga-poster-wrap">
             ${renderMangaCoverArt(s)}
             <div class="manga-poster-grad"></div>
@@ -350,8 +600,8 @@ function renderCatalog() {
             <p class="manga-card-author">${escapeHtml(s.author)}</p>
             <p class="manga-card-synopsis">${escapeHtml(s.synopsis)}</p>
             <div class="manga-card-foot">
-              <span>${s.chapters.length} ${escapeHtml(chWord)} • ${totalPages} ${escapeHtml(mt(state.lang, 'pagesShort'))}</span>
-              <span class="manga-card-cta">${escapeHtml(readWord)} →</span>
+              <span>${escapeHtml(footLeft)}</span>
+              <span class="manga-card-cta">${escapeHtml(footCta)}</span>
             </div>
           </div>
         </article>
@@ -360,15 +610,121 @@ function renderCatalog() {
     .join('');
 
   els.grid.querySelectorAll('.manga-card').forEach((card) => {
-    const id = card.dataset.openManga;
-    card.addEventListener('click', () => openSeries(id));
+    const id = card.dataset.cardId;
+    const handleOpen = () => {
+      const series = getAllCatalogSeries().find((x) => x.id === id);
+      if (!series) return;
+      if (series.isOriginal || series.isUploaded) {
+        openSeriesReader(id);
+      } else {
+        openSeriesDetail(series);
+      }
+    };
+    card.addEventListener('click', handleOpen);
     card.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        openSeries(id);
+        handleOpen();
       }
     });
   });
+}
+
+// ============================================================================
+// SERIES DETAIL MODAL (AniList Metadata + Per-Series .CBZ Chapter Manager)
+// ============================================================================
+
+function openSeriesDetail(series) {
+  const merged = mergeAttachedChapters(series);
+  state.activeDetailSeries = merged;
+
+  els.detailBanner.style.backgroundImage = merged.bannerImage
+    ? `url("${merged.bannerImage}")`
+    : merged.coverImage
+      ? `url("${merged.coverImage}")`
+      : 'none';
+
+  els.detailCover.src = merged.coverImage || '';
+  els.detailCover.alt = merged.title;
+
+  const statusLabel = mt(
+    state.lang,
+    merged.status === 'FINISHED' ? 'statusFinished' : 'statusReleasing'
+  );
+  els.detailBadges.innerHTML = `
+    <span class="m-badge-inline">${merged.format === 'manhwa' ? 'MANHWA · KR' : 'MANGA · JP'}</span>
+    <span class="m-badge-inline">${escapeHtml(statusLabel)}</span>
+    ${merged.rating ? `<span class="m-badge-inline m-badge-score">★ ${merged.rating}</span>` : ''}
+  `;
+
+  els.detailTitle.textContent = merged.title;
+  els.detailNative.textContent = merged.nativeTitle || '';
+  els.detailGenres.innerHTML = (merged.genres || [])
+    .slice(0, 5)
+    .map((g) => `<span class="m-genre-chip">${escapeHtml(g)}</span>`)
+    .join('');
+
+  els.detailDesc.textContent = merged.synopsis || '—';
+  els.detailTranslateBtn.classList.toggle('hidden', state.lang === 'en' || !merged.synopsis);
+
+  renderDetailChaptersList(merged);
+
+  // Official legal links (WEBTOON, MANGA Plus, AniList, etc.)
+  const links = [];
+  if (merged.siteUrl) links.push({ site: 'AniList', url: merged.siteUrl });
+  for (const l of merged.externalLinks || []) {
+    if (l.url && !links.some((x) => x.url === l.url)) links.push(l);
+  }
+  if (links.length > 0) {
+    els.detailLinksWrap.classList.remove('hidden');
+    els.detailLinks.innerHTML = links
+      .slice(0, 6)
+      .map(
+        (l) =>
+          `<a class="m-ext-link" href="${escapeHtml(l.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(l.site)} ↗</a>`
+      )
+      .join('');
+  } else {
+    els.detailLinksWrap.classList.add('hidden');
+  }
+
+  els.detailBackdrop.classList.remove('hidden');
+}
+
+function renderDetailChaptersList(series) {
+  const chs = series.chapters || [];
+  if (chs.length === 0) {
+    els.detailChaptersList.innerHTML = `<div class="m-detail-empty-ch">${escapeHtml(mt(state.lang, 'detailNoChapters'))}</div>`;
+    return;
+  }
+
+  const chWord = mt(state.lang, 'chapterLabel');
+  const pWord = mt(state.lang, 'pagesShort');
+  const readCta = mt(state.lang, 'detailReadChapter');
+
+  els.detailChaptersList.innerHTML = chs
+    .map(
+      (ch, idx) => `
+      <button type="button" class="m-chapter-row" data-read-ch-idx="${idx}">
+        <span><strong>${escapeHtml(`${chWord} ${ch.number || idx + 1}`)}</strong> — ${escapeHtml(ch.title || '')} (${ch.pages.length} ${escapeHtml(pWord)})</span>
+        <span class="manga-card-cta">${escapeHtml(readCta)}</span>
+      </button>
+    `
+    )
+    .join('');
+
+  els.detailChaptersList.querySelectorAll('[data-read-ch-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.readChIdx);
+      closeSeriesDetail();
+      openSeriesReader(series.id, idx);
+    });
+  });
+}
+
+function closeSeriesDetail() {
+  els.detailBackdrop.classList.add('hidden');
+  state.activeDetailSeries = null;
 }
 
 // ============================================================================
@@ -382,14 +738,15 @@ function renderPageMarkup(series, pageObj) {
   return renderMangaPanelPageHtml(series, pageObj, state.lang);
 }
 
-function openSeries(seriesId) {
-  const raw = getAllSeries().find((s) => s.id === seriesId);
-  if (!raw) return;
+function openSeriesReader(seriesId, chapterIdx = 0) {
+  const raw =
+    state.uploadedSeriesMap.get(seriesId) ||
+    getAllCatalogSeries().find((s) => s.id === seriesId);
+  if (!raw || !raw.chapters?.length) return;
 
   state.activeSeries = raw;
-  state.activeChapterIdx = 0;
+  state.activeChapterIdx = Math.max(0, Math.min(chapterIdx, raw.chapters.length - 1));
   state.pageIdx = 0;
-  // Default mode matches series format: Manhwa -> Webtoon vertical scroll, Manga -> 3D RTL Page Flip!
   state.mode = raw.format === 'manga' ? 'page3d' : 'webtoon';
   state.direction = raw.format === 'manga' ? 'rtl' : 'ltr';
 
@@ -480,7 +837,6 @@ function update3dNavState() {
 
   const canNext = state.pageIdx < total - 1;
   const canPrev = state.pageIdx > 0;
-  // In RTL (Japanese Manga), LEFT advances forward and RIGHT reverses!
   const leftEnabled = state.direction === 'rtl' ? canNext : canPrev;
   const rightEnabled = state.direction === 'rtl' ? canPrev : canNext;
 
@@ -490,9 +846,6 @@ function update3dNavState() {
   els.mobRight.disabled = !rightEnabled;
 }
 
-/**
- * Animated 3D Manga Page Turn (supports both RTL and LTR forward & reverse!)
- */
 function flip3dPage(delta) {
   const ch = getCurrentChapter();
   if (!ch || state.isAnimating3d) return;
@@ -503,7 +856,6 @@ function flip3dPage(delta) {
   const isAdvancing = delta > 0;
   const isRtl = state.direction === 'rtl';
 
-  // Physical hinge side: in RTL manga pages turn around the RIGHT spine; in LTR around LEFT spine!
   const hingeSide = isRtl ? 'right center' : 'left center';
   const openAngle = isRtl ? 112 : -112;
 
@@ -514,11 +866,9 @@ function flip3dPage(delta) {
   leaf.classList.remove('hidden');
 
   if (isAdvancing) {
-    // Current page lifts off, revealing next page underneath
     leaf.innerHTML = renderPageMarkup(state.activeSeries, ch.pages[state.pageIdx]);
     els.m3dBase.innerHTML = renderPageMarkup(state.activeSeries, ch.pages[nextIdx]);
   } else {
-    // Previous page swings back over current page
     leaf.innerHTML = renderPageMarkup(state.activeSeries, ch.pages[nextIdx]);
   }
 
@@ -565,7 +915,6 @@ function handleSideAction(side) {
 // ============================================================================
 
 function bindEvents() {
-  // Language switcher (Catalog + Reader live speech-bubble translation!)
   document.querySelectorAll('[data-mlang]').forEach((btn) => {
     btn.addEventListener('click', () => {
       state.lang = btn.dataset.mlang;
@@ -577,14 +926,37 @@ function bindEvents() {
         populateChapterSelect();
         renderActiveChapter();
       }
+      if (state.activeDetailSeries) {
+        openSeriesDetail(state.activeDetailSeries);
+      }
       showToast(mt(state.lang, 'toastLang'));
     });
   });
 
-  // Search & Filters
+  // Search (live filter + Enter queries AniList across thousands of titles!)
+  let searchDebounce = null;
   els.searchInput.addEventListener('input', (e) => {
     state.search = e.target.value;
+    if (!state.search.trim()) {
+      state.aniListSearchResults = null;
+      renderCatalog();
+      return;
+    }
     renderCatalog();
+    clearTimeout(searchDebounce);
+    searchDebounce = setTimeout(async () => {
+      const q = state.search.trim();
+      if (q.length < 3) return;
+      try {
+        const hits = await searchAniListLive(q);
+        if (state.search.trim() === q && hits.length > 0) {
+          state.aniListSearchResults = hits;
+          renderCatalog();
+        }
+      } catch {
+        // Keep local filter results
+      }
+    }, 550);
   });
 
   document.querySelectorAll('[data-mfilter]').forEach((btn) => {
@@ -592,8 +964,70 @@ function bindEvents() {
       document.querySelectorAll('[data-mfilter]').forEach((b) => b.classList.remove('active'));
       btn.classList.add('active');
       state.filter = btn.dataset.mfilter;
+      state.aniListSearchResults = null;
       renderCatalog();
     });
+  });
+
+  // Detail modal events
+  els.closeDetailBtn.addEventListener('click', closeSeriesDetail);
+  els.detailBackdrop.addEventListener('click', (e) => {
+    if (e.target === els.detailBackdrop) closeSeriesDetail();
+  });
+
+  els.detailTranslateBtn.addEventListener('click', async () => {
+    const s = state.activeDetailSeries;
+    if (!s || !s.synopsis) return;
+    els.detailTranslateBtn.disabled = true;
+    try {
+      const [tr] = await translateTextsClient([s.synopsis], state.lang, 'en');
+      if (tr) els.detailDesc.textContent = tr;
+    } finally {
+      els.detailTranslateBtn.disabled = false;
+    }
+  });
+
+  // Attach .CBZ / Images directly as a chapter inside the open AniList series!
+  els.detailChapterFile.addEventListener('change', async (e) => {
+    const target = state.activeDetailSeries;
+    if (!target || !e.target.files?.length) return;
+    try {
+      const pages = await parseSelectedComicFiles(e.target.files);
+      if (pages.length === 0) return;
+
+      const existing = state.uploadedSeriesMap.get(target.id);
+      const prevChapters = existing?.chapters || [];
+      const nextNum = prevChapters.length + 1;
+      const fileTitle = e.target.files[0].name
+        .replace(/\.(cbz|zip|jpe?g|png|webp)$/i, '')
+        .replace(/[-_]+/g, ' ');
+
+      const updatedSeries = {
+        ...target,
+        hasUserChapters: true,
+        chapters: [
+          ...prevChapters,
+          { number: nextNum, title: fileTitle || `${nextNum}`, pages },
+        ],
+      };
+
+      await saveUploadedManga(updatedSeries);
+      state.uploadedSeriesMap.set(updatedSeries.id, updatedSeries);
+      state.activeDetailSeries = updatedSeries;
+      e.target.value = '';
+
+      renderDetailChaptersList(updatedSeries);
+      renderCatalog();
+      showToast(
+        mt(state.lang, 'chapterAddedToast', {
+          title: updatedSeries.title,
+          num: nextNum,
+          pages: pages.length,
+        })
+      );
+    } catch (err) {
+      console.error('Chapter attach error:', err);
+    }
   });
 
   // Reader controls
@@ -629,7 +1063,6 @@ function bindEvents() {
     }
   });
 
-  // Webtoon scroll progress & tap-to-toggle HUD
   els.webtoonStage.addEventListener('scroll', () => {
     if (state.mode !== 'webtoon') return;
     const ch = getCurrentChapter();
@@ -644,7 +1077,6 @@ function bindEvents() {
     els.readerView.classList.toggle('hud-hidden');
   });
 
-  // 3D Manga controls & swipe gestures
   els.m3dLeftBtn.addEventListener('click', () => handleSideAction('left'));
   els.m3dRightBtn.addEventListener('click', () => handleSideAction('right'));
   els.mobLeft.addEventListener('click', () => handleSideAction('left'));
@@ -653,39 +1085,46 @@ function bindEvents() {
   els.m3dTapRight.addEventListener('click', () => handleSideAction('right'));
   els.m3dTapCenter.addEventListener('click', () => els.readerView.classList.toggle('hud-hidden'));
 
-  // Touch swipe on 3D manga stage
   let touchStartX = null;
-  els.page3dStage.addEventListener('touchstart', (e) => {
-    touchStartX = e.touches[0]?.clientX ?? null;
-  }, { passive: true });
-  els.page3dStage.addEventListener('touchend', (e) => {
-    if (touchStartX === null) return;
-    const endX = e.changedTouches[0]?.clientX ?? touchStartX;
-    const dx = endX - touchStartX;
-    touchStartX = null;
-    if (Math.abs(dx) > 42) {
-      // Swipe left -> move right side; swipe right -> move left side
-      handleSideAction(dx < 0 ? 'right' : 'left');
-    }
-  }, { passive: true });
+  els.page3dStage.addEventListener(
+    'touchstart',
+    (e) => {
+      touchStartX = e.touches[0]?.clientX ?? null;
+    },
+    { passive: true }
+  );
+  els.page3dStage.addEventListener(
+    'touchend',
+    (e) => {
+      if (touchStartX === null) return;
+      const endX = e.changedTouches[0]?.clientX ?? touchStartX;
+      const dx = endX - touchStartX;
+      touchStartX = null;
+      if (Math.abs(dx) > 42) {
+        handleSideAction(dx < 0 ? 'right' : 'left');
+      }
+    },
+    { passive: true }
+  );
 
-  // Scrubber
   els.pageScrubber.addEventListener('input', (e) => {
     const ch = getCurrentChapter();
     if (!ch) return;
     const idx = Number(e.target.value);
     state.pageIdx = idx;
     if (state.mode === 'webtoon') {
-      const targetEl = els.webtoonStrip.children[idx];
-      targetEl?.scrollIntoView({ behavior: 'smooth' });
+      els.webtoonStrip.children[idx]?.scrollIntoView({ behavior: 'smooth' });
     } else {
       els.m3dBase.innerHTML = renderPageMarkup(state.activeSeries, ch.pages[idx]);
       update3dNavState();
     }
   });
 
-  // Keyboard shortcuts
   document.addEventListener('keydown', (e) => {
+    if (!els.detailBackdrop.classList.contains('hidden')) {
+      if (e.key === 'Escape') closeSeriesDetail();
+      return;
+    }
     if (!state.activeSeries) return;
     if (e.key === 'Escape') closeReader();
     if (state.mode === 'page3d') {
@@ -694,7 +1133,7 @@ function bindEvents() {
     }
   });
 
-  // Upload .CBZ / Images Modal
+  // Standalone Upload .CBZ / Images Modal
   els.openModalBtn.addEventListener('click', () => {
     state.pendingPages = [];
     els.cbzStatus.classList.add('hidden');
@@ -741,31 +1180,39 @@ function bindEvents() {
       synopsis: `${state.pendingPages.length} ${mt(state.lang, 'pagesShort')}`,
       coverImage: state.pendingPages[0]?.imageUrl || null,
       palette: { bg1: '#111', bg2: '#222', accent: '#f43f5e', glow: '#38bdf8' },
-      chapters: [
-        {
-          number: 1,
-          title,
-          pages: state.pendingPages,
-        },
-      ],
+      chapters: [{ number: 1, title, pages: state.pendingPages }],
     };
 
     await saveUploadedManga(newSeries).catch(() => {});
-    state.uploadedSeries.unshift(newSeries);
+    state.uploadedSeriesMap.set(newSeries.id, newSeries);
     els.uploadForm.reset();
     closeModal();
     renderCatalog();
     showToast(mt(state.lang, 'toastAdded', { title }));
-    openSeries(newSeries.id);
+    openSeriesReader(newSeries.id);
   });
 }
 
 async function init() {
-  state.uploadedSeries = await loadUploadedManga();
+  const saved = await loadUploadedManga();
+  for (const s of saved) {
+    state.uploadedSeriesMap.set(s.id, s);
+  }
+
   applyLanguage();
   renderHero();
-  renderCatalog();
   bindEvents();
+  renderCatalog();
+
+  // Load Top 50 Popular Manga & Manhwa live from AniList GraphQL API (CORS-enabled!)
+  try {
+    state.aniListTop50 = await fetchAniListTop50();
+  } catch (err) {
+    console.error('AniList Top 50 load error:', err);
+  } finally {
+    state.aniListLoading = false;
+    renderCatalog();
+  }
 }
 
 init();

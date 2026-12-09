@@ -102,10 +102,11 @@
           </div>
 
           <div class="m-filter-pills" role="tablist">
-            <button type="button" class="m-pill active" data-mfilter="all" data-mi18n="filterAll">Барлығы</button>
-            <button type="button" class="m-pill" data-mfilter="manhwa" data-mi18n="filterManhwa">Маньхва (Webtoon)</button>
-            <button type="button" class="m-pill" data-mfilter="manga" data-mi18n="filterManga">Манга (B&amp;W)</button>
-            <button type="button" class="m-pill" data-mfilter="uploaded" data-mi18n="filterUploaded">Менің мангам</button>
+            <button type="button" class="m-pill active" data-mfilter="all" data-mi18n="filterAll">Барлығы (50+)</button>
+            <button type="button" class="m-pill" data-mfilter="manhwa" data-mi18n="filterManhwa">Маньхва (KR)</button>
+            <button type="button" class="m-pill" data-mfilter="manga" data-mi18n="filterManga">Манга (JP)</button>
+            <button type="button" class="m-pill" data-mfilter="originals" data-mi18n="filterOriginals">Оригинал (Дайын)</button>
+            <button type="button" class="m-pill" data-mfilter="uploaded" data-mi18n="filterUploaded">Менің тарауларым</button>
           </div>
         </div>
 
@@ -241,6 +242,50 @@
           <button id="submit-cbz-btn" type="submit" class="m-btn-primary" data-mi18n="submitBtn">Қосу және оқу</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================= SERIES DETAIL & CHAPTER ATTACHMENT MODAL ================= -->
+  <div id="series-detail-backdrop" class="m-modal-backdrop hidden">
+    <div class="m-detail-card" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+      <div id="detail-banner" class="m-detail-banner">
+        <button id="close-detail-modal" class="m-close-btn m-detail-close" type="button" aria-label="Close">
+          <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+        </button>
+      </div>
+
+      <div class="m-detail-body">
+        <div class="m-detail-top">
+          <img id="detail-cover" class="m-detail-cover" src="" alt="" />
+          <div class="m-detail-info">
+            <div id="detail-badges" class="m-detail-badges"></div>
+            <h2 id="detail-title" class="m-detail-title">Title</h2>
+            <p id="detail-native" class="m-detail-native"></p>
+            <div id="detail-genres" class="m-detail-genres"></div>
+          </div>
+        </div>
+
+        <div class="m-detail-desc-wrap">
+          <p id="detail-desc" class="m-detail-desc"></p>
+          <button id="detail-translate-btn" class="m-btn-accent m-btn-sm" type="button" data-mi18n="detailTranslateDesc">Сипаттаманы аудару</button>
+        </div>
+
+        <div class="m-detail-chapters-box">
+          <div class="m-detail-chapters-head">
+            <h3 data-mi18n="detailChaptersTitle">Осы тайтлдың жүктелген тараулары</h3>
+            <label class="m-btn-primary m-btn-sm m-file-btn">
+              <span data-mi18n="detailAddChapter">+ Тарау қосу (.CBZ / суреттер)</span>
+              <input id="detail-chapter-file" type="file" multiple accept=".cbz,.zip,image/jpeg,image/png,image/webp" class="sr-only" />
+            </label>
+          </div>
+          <div id="detail-chapters-list" class="m-detail-chapters-list"></div>
+        </div>
+
+        <div id="detail-links-wrap" class="m-detail-links-wrap hidden">
+          <span class="m-detail-links-label" data-mi18n="detailOfficialLinks">Ресми ресурстар</span>
+          <div id="detail-links" class="m-detail-links"></div>
+        </div>
+      </div>
     </div>
   </div>
 

@@ -35,6 +35,17 @@ html, body {
   display: none !important;
 }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  border: 0;
+}
+
 /* ==========================================================================
    HEADER & CROSS-PAGE NAV
    ========================================================================== */
@@ -1073,6 +1084,264 @@ html, body {
   margin-top: 6px;
 }
 
+/* ==========================================================================
+   SERIES DETAIL MODAL (AniList 50+ Catalog + Per-Series .CBZ Chapters)
+   ========================================================================== */
+
+.m-detail-card {
+  width: min(720px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: #121622;
+  border: 1px solid var(--m-border);
+  border-radius: 22px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.72);
+  position: relative;
+}
+
+.m-detail-banner {
+  position: relative;
+  height: 168px;
+  background: linear-gradient(135deg, #1b2236 0%, #0d1018 100%);
+  background-size: cover;
+  background-position: center;
+}
+
+.m-detail-banner::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 13, 19, 0.25) 0%, #121622 100%);
+}
+
+.m-detail-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 5;
+  background: rgba(11, 13, 19, 0.75);
+  backdrop-filter: blur(8px);
+}
+
+.m-detail-body {
+  padding: 0 24px 26px;
+  margin-top: -64px;
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.m-detail-top {
+  display: flex;
+  gap: 18px;
+  align-items: flex-end;
+}
+
+.m-detail-cover {
+  width: 126px;
+  height: 180px;
+  object-fit: cover;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+  flex-shrink: 0;
+  background: #0b0d13;
+}
+
+.m-detail-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.m-detail-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.m-badge-inline {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  background: rgba(255, 255, 255, 0.09);
+  color: #e2e8f0;
+}
+
+.m-badge-score {
+  background: rgba(234, 179, 8, 0.16);
+  border: 1px solid rgba(234, 179, 8, 0.45);
+  color: #fde047;
+}
+
+.m-detail-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  line-height: 1.12;
+}
+
+.m-detail-native {
+  margin: 0 0 10px;
+  font-size: 0.8rem;
+  color: var(--m-muted);
+}
+
+.m-detail-genres {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.m-genre-chip {
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  background: rgba(56, 189, 248, 0.12);
+  color: #bae6fd;
+  border: 1px solid rgba(56, 189, 248, 0.25);
+}
+
+.m-detail-desc-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.m-detail-desc {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.62;
+  color: rgba(243, 245, 250, 0.82);
+}
+
+.m-btn-sm {
+  padding: 6px 13px;
+  font-size: 0.75rem;
+}
+
+.m-file-btn {
+  cursor: pointer;
+}
+
+.m-detail-chapters-box {
+  padding: 16px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--m-border);
+}
+
+.m-detail-chapters-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.m-detail-chapters-head h3 {
+  margin: 0;
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.m-detail-chapters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-detail-empty-ch {
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--m-muted);
+  padding: 6px 0;
+}
+
+.m-chapter-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--m-border);
+  background: rgba(255, 255, 255, 0.04);
+  color: #fff;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.m-chapter-row:hover {
+  background: rgba(244, 63, 94, 0.14);
+  border-color: rgba(244, 63, 94, 0.45);
+}
+
+.m-detail-links-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.m-detail-links-label {
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--m-muted);
+}
+
+.m-detail-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-ext-link {
+  text-decoration: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid var(--m-border);
+}
+
+.m-ext-link:hover {
+  border-color: var(--m-cyan);
+  color: #bae6fd;
+}
+
+@media (max-width: 600px) {
+  .m-detail-body {
+    padding: 0 16px 20px;
+    margin-top: -48px;
+  }
+
+  .m-detail-top {
+    align-items: flex-start;
+  }
+
+  .m-detail-cover {
+    width: 96px;
+    height: 138px;
+  }
+
+  .m-detail-title {
+    font-size: 1.32rem;
+  }
+}
+
 .m-toast {
   position: fixed;
   bottom: 24px;
@@ -1189,6 +1458,25 @@ html, body {
   .manga-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
+  }
+
+  .manga-format-badge {
+    top: 8px;
+    left: 8px;
+    padding: 3px 7px;
+    font-size: 0.56rem;
+    letter-spacing: 0.04em;
+    max-width: calc(100% - 68px);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .manga-rating-badge {
+    top: 8px;
+    right: 8px;
+    padding: 3px 6px;
+    font-size: 0.6rem;
   }
 
   .manga-card-body {
