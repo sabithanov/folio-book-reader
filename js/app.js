@@ -786,7 +786,22 @@ async function openCatalogBook(bookId) {
     try {
       let fetchedBook = null;
 
-      if (!IS_STATIC_HOST) {
+      // 1. Try instant pre-bundled public-domain JSON archive first (works 100% reliably on GitHub Pages & localhost!)
+      const safeSlug = catalogMeta.id.replace(/[^a-zA-Z0-9_-]/g, '_');
+      try {
+        const staticRes = await fetch(`./data/books/${safeSlug}.json`);
+        if (staticRes.ok) {
+          const staticData = await staticRes.json();
+          if (staticData?.chapters?.length) {
+            fetchedBook = staticData;
+          }
+        }
+      } catch {
+        // Not pre-bundled (e.g., a book from 70,000+ live search); continue to live fetch below
+      }
+
+      // 2. If running with local/cloud Node server, try `/api/online/fetch`
+      if (!fetchedBook && !IS_STATIC_HOST) {
         try {
           const fetchUrl =
             `/api/online/fetch?source=${encodeURIComponent(catalogMeta.source)}` +
@@ -805,6 +820,7 @@ async function openCatalogBook(bookId) {
         }
       }
 
+      // 3. Fallback: direct browser CORS fetch for any of 70,000+ live-searched books
       if (!fetchedBook) {
         fetchedBook = await fetchOnlineBookClient(
           catalogMeta.source,
