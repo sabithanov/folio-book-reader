@@ -2,7 +2,9 @@
 <html lang="kk">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1d1611" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Folio — Interactive Literary Reading Room</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -341,11 +343,17 @@
     <!-- Bottom Progress Bar -->
     <footer class="reader-footer">
       <div class="reader-footer-inner">
+        <button id="mobile-prev-btn" class="mobile-nav-btn" type="button" aria-label="Previous page">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5 8 12l7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
         <span id="page-indicator" class="page-indicator">Мұқаба беті</span>
         <div class="scrubber-wrap">
           <input id="page-scrubber" type="range" min="0" max="10" value="0" aria-label="Jump to page spread" />
         </div>
         <span id="progress-percent" class="progress-percent">0%</span>
+        <button id="mobile-next-btn" class="mobile-nav-btn" type="button" aria-label="Next page">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </button>
       </div>
       <p class="reader-gesture-hint">
         <span data-i18n="gestureHint">Аудару үшін бет бұрышынан тартыңыз • Пернелер:</span>

@@ -156,8 +156,11 @@ const els = {
   fontIncBtn: document.getElementById('font-inc-btn'),
 
   // Book stage
+  bookShell: document.getElementById('book-shell'),
   prevPageBtn: document.getElementById('prev-page-btn'),
   nextPageBtn: document.getElementById('next-page-btn'),
+  mobilePrevBtn: document.getElementById('mobile-prev-btn'),
+  mobileNextBtn: document.getElementById('mobile-next-btn'),
   bookSpread: document.getElementById('book-spread'),
   staticLeft: document.getElementById('static-left-content'),
   staticRight: document.getElementById('static-right-content'),
@@ -213,6 +216,7 @@ soundEngine.setEnabled(state.prefs.soundEnabled);
 
 const bookEngine = new BookFlipEngine(
   {
+    bookShell: els.bookShell,
     bookSpread: els.bookSpread,
     staticLeft: els.staticLeft,
     staticRight: els.staticRight,
@@ -418,38 +422,34 @@ async function translateSpreadAndNeighbors(spreadIndex, targetLang) {
   if (targetLang === 'orig' || targetLang === origLang) return;
 
   const pages = state.pagination.pages;
-  const left = pages[spreadIndex * 2];
-  const right = pages[spreadIndex * 2 + 1];
+  const indices = bookEngine.getPageIndicesForStep(spreadIndex);
+  const currentPages = indices.map((i) => pages[i]).filter(Boolean);
 
-  const needsLeft = left?.type === 'content' && !left.hasTranslation(targetLang);
-  const needsRight = right?.type === 'content' && !right.hasTranslation(targetLang);
+  const needsTranslate = currentPages.some(
+    (pg) => pg.type === 'content' && !pg.hasTranslation(targetLang)
+  );
 
-  if (needsLeft || needsRight) {
+  if (needsTranslate) {
     const labelMap = { kk: 'Аударылуда…', ru: 'Переводится…', en: 'Translating…' };
     els.translatingPill.textContent = labelMap[state.prefs.uiLang] || 'Translating…';
     els.translatingPill.classList.remove('hidden');
 
-    await Promise.all([
-      translateSinglePage(left, targetLang, origLang),
-      translateSinglePage(right, targetLang, origLang),
-    ]);
+    await Promise.all(
+      currentPages.map((pg) => translateSinglePage(pg, targetLang, origLang))
+    );
 
-    // Refresh spread only if user is still on the same book & language
     if (state.currentBookId === bookIdSnapshot && state.prefs.bookLang === targetLang) {
       els.translatingPill.classList.add('hidden');
       bookEngine.refreshCurrentSpread();
     }
   }
 
-  // Silently pre-translate next spread (and previous spread) in the background so page flips are instant!
   const nextSpread = spreadIndex + 1;
-  if (nextSpread < state.pagination.totalSpreads) {
-    const nl = pages[nextSpread * 2];
-    const nr = pages[nextSpread * 2 + 1];
-    Promise.all([
-      translateSinglePage(nl, targetLang, origLang),
-      translateSinglePage(nr, targetLang, origLang),
-    ]).catch(() => {});
+  if (nextSpread < bookEngine.getTotalSpreads()) {
+    const nextIndices = bookEngine.getPageIndicesForStep(nextSpread);
+    Promise.all(
+      nextIndices.map((i) => translateSinglePage(pages[i], targetLang, origLang))
+    ).catch(() => {});
   }
 }
 
@@ -933,6 +933,9 @@ function closeReader() {
 
 function repaginateCurrentBook(targetSpreadOrRatio = 0, isRatio = false) {
   if (!state.currentBook) return;
+  const isMobile = window.innerWidth <= 820;
+  bookEngine.setSinglePageMode(isMobile);
+
   const result = paginateBook(
     state.currentBook,
     els.staticRight,
@@ -941,14 +944,18 @@ function repaginateCurrentBook(targetSpreadOrRatio = 0, isRatio = false) {
   );
   state.pagination = result;
 
+  const totalSteps = isMobile ? result.pages.length : result.totalSpreads;
+
   let spread = 0;
   if (isRatio) {
-    spread = Math.round(targetSpreadOrRatio * Math.max(0, result.totalSpreads - 1));
+    spread = Math.round(targetSpreadOrRatio * Math.max(0, totalSteps - 1));
   } else {
-    spread = Math.max(0, Math.min(targetSpreadOrRatio, result.totalSpreads - 1));
+    // On mobile, start directly on Title Page (index 1) rather than Frontispiece (index 0) if fresh
+    const initial = isMobile && targetSpreadOrRatio === 0 ? 1 : targetSpreadOrRatio;
+    spread = Math.max(0, Math.min(initial, totalSteps - 1));
   }
 
-  els.pageScrubber.max = String(Math.max(0, result.totalSpreads - 1));
+  els.pageScrubber.max = String(Math.max(0, totalSteps - 1));
 
   // Set active translation display language before rendering spread
   const targetLang = state.prefs.bookLang;
@@ -973,30 +980,44 @@ function repaginateCurrentBook(targetSpreadOrRatio = 0, isRatio = false) {
 function handleSpreadChange(spreadIndex, totalSpreads) {
   if (!state.currentBook || !state.pagination) return;
   const lang = state.prefs.uiLang;
+  const isSingle = bookEngine.isSinglePageMode();
 
-  const leftPage = state.pagination.pages[spreadIndex * 2];
-  const rightPage = state.pagination.pages[spreadIndex * 2 + 1];
+  const indices = bookEngine.getPageIndicesForStep(spreadIndex);
+  const firstPage = state.pagination.pages[indices[0]];
+  const lastPage = state.pagination.pages[indices[indices.length - 1]];
 
   const chapterText =
-    rightPage?.chapterLabel || leftPage?.chapterLabel || state.currentBook.author;
+    lastPage?.chapterLabel || firstPage?.chapterLabel || state.currentBook.author;
   els.readerChapterLabel.textContent = chapterText;
 
   const pct = totalSpreads <= 1 ? 100 : Math.round((spreadIndex / (totalSpreads - 1)) * 100);
   els.progressPercent.textContent = `${pct}%`;
   els.pageScrubber.value = String(spreadIndex);
 
-  if (spreadIndex === 0) {
+  if (isSingle) {
+    if (firstPage?.pageNumber) {
+      els.pageIndicator.textContent = `${t(lang, 'pageSingle')} ${firstPage.pageNumber}`;
+    } else if (spreadIndex <= 1) {
+      els.pageIndicator.textContent = t(lang, 'titleSpread');
+    } else {
+      els.pageIndicator.textContent = t(lang, 'finis');
+    }
+  } else if (spreadIndex === 0) {
     els.pageIndicator.textContent = t(lang, 'titleSpread');
-  } else if (leftPage?.pageNumber && rightPage?.pageNumber) {
-    els.pageIndicator.textContent = `${t(lang, 'pagesRange')} ${leftPage.pageNumber}–${rightPage.pageNumber}`;
-  } else if (leftPage?.pageNumber) {
-    els.pageIndicator.textContent = `${t(lang, 'pageSingle')} ${leftPage.pageNumber}`;
+  } else if (firstPage?.pageNumber && lastPage?.pageNumber) {
+    els.pageIndicator.textContent = `${t(lang, 'pagesRange')} ${firstPage.pageNumber}–${lastPage.pageNumber}`;
+  } else if (firstPage?.pageNumber) {
+    els.pageIndicator.textContent = `${t(lang, 'pageSingle')} ${firstPage.pageNumber}`;
   } else {
     els.pageIndicator.textContent = t(lang, 'finis');
   }
 
-  els.prevPageBtn.disabled = spreadIndex <= 0;
-  els.nextPageBtn.disabled = spreadIndex >= totalSpreads - 1;
+  const atStart = spreadIndex <= 0;
+  const atEnd = spreadIndex >= totalSpreads - 1;
+  els.prevPageBtn.disabled = atStart;
+  els.nextPageBtn.disabled = atEnd;
+  if (els.mobilePrevBtn) els.mobilePrevBtn.disabled = atStart;
+  if (els.mobileNextBtn) els.mobileNextBtn.disabled = atEnd;
 
   state.progress[state.currentBook.id] = {
     spread: spreadIndex,
@@ -1008,7 +1029,6 @@ function handleSpreadChange(spreadIndex, totalSpreads) {
   updateBookmarkVisuals();
   renderTocDrawer();
 
-  // Trigger live translation for the newly opened spread if reading in a translated language
   const origLang = state.currentBook.originalLanguage || 'en';
   if (state.prefs.bookLang && state.prefs.bookLang !== origLang) {
     translateSpreadAndNeighbors(spreadIndex, state.prefs.bookLang);
@@ -1077,14 +1097,18 @@ function renderTocDrawer() {
   const lang = state.prefs.uiLang;
   const currentSpread = bookEngine.getSpread();
 
+  const isSingle = bookEngine.isSinglePageMode();
   const chapterItems = [
     {
       number: t(lang, 'openingSection'),
       title: t(lang, 'openingTitle'),
-      spreadIndex: 0,
+      spreadIndex: isSingle ? 1 : 0,
       printedPage: t(lang, 'coverShort'),
     },
-    ...state.pagination.chapterSpreads,
+    ...state.pagination.chapterSpreads.map((ch) => ({
+      ...ch,
+      spreadIndex: isSingle ? ch.spreadIndex * 2 : ch.spreadIndex,
+    })),
   ];
 
   els.tocChaptersList.innerHTML = chapterItems
@@ -1226,6 +1250,8 @@ function bindEvents() {
   els.backToCatalog.addEventListener('click', closeReader);
   els.prevPageBtn.addEventListener('click', () => bookEngine.turnReverse());
   els.nextPageBtn.addEventListener('click', () => bookEngine.turnForward());
+  els.mobilePrevBtn?.addEventListener('click', () => bookEngine.turnReverse());
+  els.mobileNextBtn?.addEventListener('click', () => bookEngine.turnForward());
 
   els.bookSpread.addEventListener('click', (e) => {
     if (e.target.closest('[data-action="return-library"]')) {

@@ -1,15 +1,15 @@
 /**
  * Realistic 3D Interactive Book Page-Turning Engine
  *
- * Supports:
- * - True physical forward (right -> left) AND reverse (left -> right) page flips
- * - Live pointer drag-to-turn with velocity flick detection & spring-back cancellation
- * - Subtle paper flex (skewY + translateZ arc) coupled to drag grab point
- * - Dynamic overhead reading-lamp specular lighting across the turning leaf
- * - Dynamic directional cast shadows on the stationary underlying pages
- * - Interactive corner-peel hover affordances on both left (reverse) and right (forward) corners
- * - Cascading rapid multi-page flips when jumping across chapters or clicking rapidly
- * - Dynamic left & right stacked page-edge thickness synced with book progress
+ * Supports BOTH:
+ * - Desktop 2-Page Hardcover Spread Mode (left + right pages, full 0deg <-> -180deg flip)
+ * - Mobile Single-Page 3D Flip Mode (100% full-width readable page, 0deg <-> -125deg paperback sweep)
+ *
+ * Features:
+ * - True physical forward AND reverse page flips
+ * - Live pointer/touch drag-to-turn with velocity flick detection & spring-back cancellation
+ * - Dynamic overhead specular paper lighting & directional cast shadows
+ * - Corner-peel hover affordances & dynamic stacked page-edge thickness
  */
 
 export class BookFlipEngine {
@@ -19,23 +19,35 @@ export class BookFlipEngine {
     this.onTurnSound = onTurnSound || (() => {});
 
     this.pages = [];
+    this.singlePageMode = false;
     this.totalSpreads = 1;
     this.currentSpread = 0;
 
-    // Active single-leaf state (either dragging or animating)
     this.activeTurn = null;
-    // Queued steps for smooth rapid clicks or chapter jumps
     this.stepQueue = [];
     this.rafId = null;
 
     this._bindInteractions();
   }
 
-  loadPages(pages, initialSpread = 0) {
+  setSinglePageMode(isSingle) {
+    this.singlePageMode = Boolean(isSingle);
+    if (this.el.bookShell) {
+      this.el.bookShell.classList.toggle('single-page-mode', this.singlePageMode);
+    }
+  }
+
+  isSinglePageMode() {
+    return this.singlePageMode;
+  }
+
+  loadPages(pages, initialStep = 0) {
     this._cancelAllAnimations();
     this.pages = pages;
-    this.totalSpreads = Math.max(1, Math.floor(pages.length / 2));
-    this.currentSpread = Math.max(0, Math.min(initialSpread, this.totalSpreads - 1));
+    this.totalSpreads = this.singlePageMode
+      ? Math.max(1, pages.length)
+      : Math.max(1, Math.floor(pages.length / 2));
+    this.currentSpread = Math.max(0, Math.min(initialStep, this.totalSpreads - 1));
     this._renderStaticSpread(this.currentSpread);
     this._updateStacks(this.currentSpread);
     this._hideShadows();
@@ -51,8 +63,15 @@ export class BookFlipEngine {
   }
 
   /**
-   * Re-renders the currently resting spread in-place (used when live page translation arrives).
+   * Returns the array of 1 (mobile) or 2 (desktop) visible page indices for a given step.
    */
+  getPageIndicesForStep(step = this.currentSpread) {
+    if (this.singlePageMode) {
+      return [step];
+    }
+    return [step * 2, step * 2 + 1];
+  }
+
   refreshCurrentSpread() {
     if (this.activeTurn) return;
     this._renderStaticSpread(this.currentSpread);
@@ -66,18 +85,13 @@ export class BookFlipEngine {
     return this.currentSpread > 0;
   }
 
-  /**
-   * Public trigger for a realistic forward turn (right -> left)
-   */
   turnForward() {
     if (this.activeTurn && this.activeTurn.isDragging) return;
     if (this.activeTurn) {
-      // Queue another rapid turn if we're within bounds
       const projected = this._projectedSpread();
       if (projected < this.totalSpreads - 1 && this.stepQueue.length < 4) {
         this.stepQueue.push(1);
-        // Slightly speed up current turn for snappy cascading feel
-        this.activeTurn.duration = Math.min(this.activeTurn.duration, 260);
+        this.activeTurn.duration = Math.min(this.activeTurn.duration, 240);
       }
       return;
     }
@@ -85,16 +99,13 @@ export class BookFlipEngine {
     this._startAnimatedTurn('forward');
   }
 
-  /**
-   * Public trigger for a realistic reverse turn (left -> right)
-   */
   turnReverse() {
     if (this.activeTurn && this.activeTurn.isDragging) return;
     if (this.activeTurn) {
       const projected = this._projectedSpread();
       if (projected > 0 && this.stepQueue.length < 4) {
         this.stepQueue.push(-1);
-        this.activeTurn.duration = Math.min(this.activeTurn.duration, 260);
+        this.activeTurn.duration = Math.min(this.activeTurn.duration, 240);
       }
       return;
     }
@@ -102,9 +113,6 @@ export class BookFlipEngine {
     this._startAnimatedTurn('reverse');
   }
 
-  /**
-   * Smoothly jump to a target spread (with a quick 1-3 page flutter animation!)
-   */
   jumpToSpread(targetSpread) {
     const clamped = Math.max(0, Math.min(targetSpread, this.totalSpreads - 1));
     if (clamped === this.currentSpread && !this.activeTurn) return;
@@ -117,13 +125,12 @@ export class BookFlipEngine {
       return;
     }
 
-    // For larger jumps, perform a realistic brisk 2-leaf flutter into the destination spread
     const dir = diff > 0 ? 'forward' : 'reverse';
     const intermediate = diff > 0 ? clamped - 1 : clamped + 1;
     this.currentSpread = intermediate;
     this._renderStaticSpread(this.currentSpread);
     this._updateStacks(this.currentSpread);
-    this._startAnimatedTurn(dir, 460);
+    this._startAnimatedTurn(dir, 420);
   }
 
   _projectedSpread() {
@@ -138,7 +145,6 @@ export class BookFlipEngine {
   _bindInteractions() {
     const { dragZoneLeft, dragZoneRight, cornerPeelLeft, cornerPeelRight, bookSpread } = this.el;
 
-    // Hover corner peel previews (distinctly inviting forward & reverse turns)
     dragZoneRight.addEventListener('pointerenter', () => {
       if (!this.activeTurn && this.canTurnForward()) {
         cornerPeelRight.classList.add('visible');
@@ -157,20 +163,26 @@ export class BookFlipEngine {
       cornerPeelLeft.classList.remove('visible');
     });
 
-    // Pointer down initiates interactive drag or click-to-turn
     const onPointerDown = (e, side) => {
       if (e.button !== 0 && e.pointerType === 'mouse') return;
       if (e.target.closest('button')) return;
       if (this.activeTurn) return;
 
-      const direction = side === 'right' ? 'forward' : 'reverse';
+      const rect = bookSpread.getBoundingClientRect();
+      // In mobile single-page mode, determine side cleanly by tap/touch horizontal position
+      let resolvedSide = side;
+      if (this.singlePageMode) {
+        const relX = (e.clientX - rect.left) / Math.max(1, rect.width);
+        resolvedSide = relX < 0.36 ? 'left' : 'right';
+      }
+
+      const direction = resolvedSide === 'right' ? 'forward' : 'reverse';
       if (direction === 'forward' && !this.canTurnForward()) return;
       if (direction === 'reverse' && !this.canTurnReverse()) return;
 
       cornerPeelLeft.classList.remove('visible');
       cornerPeelRight.classList.remove('visible');
 
-      const rect = bookSpread.getBoundingClientRect();
       const startProgress = direction === 'forward' ? 0.015 : 0.985;
       const grabNormY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
 
@@ -195,7 +207,7 @@ export class BookFlipEngine {
       const now = performance.now();
       const dt = Math.max(8, now - turn.lastTime);
       const dx = e.clientX - turn.lastX;
-      turn.velocity = dx / dt; // px per ms
+      turn.velocity = dx / dt;
       turn.lastX = e.clientX;
       turn.lastTime = now;
 
@@ -204,13 +216,9 @@ export class BookFlipEngine {
       }
 
       const rect = turn.bookRect;
-      // Map pointer X across the book spread width into [0, 1] turn progress
-      // Right edge = 0, Left edge = 1
       const rawProgress = (rect.right - e.clientX) / Math.max(120, rect.width);
       const clamped = Math.max(0.005, Math.min(0.995, rawProgress));
       turn.progress = clamped;
-
-      // Update vertical grab flex dynamically as the user pulls up/down
       turn.grabNormY = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
       this._applyTurnPose(turn.progress, turn.grabNormY);
     };
@@ -223,30 +231,27 @@ export class BookFlipEngine {
       try {
         e.currentTarget.releasePointerCapture(e.pointerId);
       } catch (_) {
-        // Ignore if capture already released
+        // Ignore
       }
 
-      // Simple click (minimal drag): complete the turn gracefully!
       if (!turn.moved) {
-        this._finishTurnAnimation(true, 620);
+        this._finishTurnAnimation(true, this.singlePageMode ? 480 : 620);
         return;
       }
 
-      // Determine whether to complete or spring back based on progress & flick velocity
       let shouldComplete = false;
+      const threshold = this.singlePageMode ? 0.32 : 0.42;
       if (turn.direction === 'forward') {
-        // Negative velocity = flicking leftward (forward)
-        shouldComplete = turn.progress > 0.42 || turn.velocity < -0.35;
+        shouldComplete = turn.progress > threshold || turn.velocity < -0.3;
       } else {
-        // Positive velocity = flicking rightward (reverse)
-        shouldComplete = turn.progress < 0.58 || turn.velocity > 0.35;
+        shouldComplete = turn.progress < 1 - threshold || turn.velocity > 0.3;
       }
 
       const remainingDist = shouldComplete
         ? (turn.direction === 'forward' ? 1 - turn.progress : turn.progress)
         : (turn.direction === 'forward' ? turn.progress : 1 - turn.progress);
 
-      const duration = Math.max(220, Math.min(580, 180 + remainingDist * 440));
+      const duration = Math.max(200, Math.min(540, 160 + remainingDist * 380));
       this._finishTurnAnimation(shouldComplete, duration);
     };
 
@@ -261,32 +266,69 @@ export class BookFlipEngine {
     dragZoneLeft.addEventListener('pointercancel', onPointerUpOrCancel);
   }
 
-  /**
-   * Build the 3D turning leaf DOM and reveal the underlying target half-page.
-   */
   _prepareLeaf(direction, initialProgress) {
     const s = this.currentSpread;
     const isForward = direction === 'forward';
     const targetSpread = isForward ? s + 1 : s - 1;
 
-    // Front face (facing viewer on right side, 0..90 deg)
-    // Back face (facing viewer on left side, 90..180 deg)
+    const leaf = document.createElement('div');
+    leaf.className = this.singlePageMode ? 'turning-leaf turning-leaf-single' : 'turning-leaf';
+
+    if (this.singlePageMode) {
+      // Single-page mobile flip:
+      // Forward: reveal target page (s+1) underneath; turning leaf carries current page (s)
+      // Reverse: keep current page (s) underneath; turning leaf swings target page (s-1) back over it
+      const underlyingIdx = isForward ? targetSpread : s;
+      const leafFrontIdx = isForward ? s : targetSpread;
+
+      this._renderHalfPage('right', underlyingIdx);
+
+      const frontFace = document.createElement('div');
+      frontFace.className = 'leaf-face leaf-front';
+      frontFace.innerHTML = `
+        <div class="page-surface page-surface-right">${this.pages[leafFrontIdx]?.html || ''}</div>
+        <div class="gutter-shadow gutter-shadow-right"></div>
+        <div class="leaf-lighting"></div>
+      `;
+
+      const backFace = document.createElement('div');
+      backFace.className = 'leaf-face leaf-back leaf-back-paper';
+      backFace.innerHTML = `<div class="leaf-lighting"></div>`;
+
+      leaf.appendChild(frontFace);
+      leaf.appendChild(backFace);
+
+      this.el.turningLayer.innerHTML = '';
+      this.el.turningLayer.appendChild(leaf);
+
+      this.activeTurn = {
+        direction,
+        targetSpread,
+        leaf,
+        frontLighting: frontFace.querySelector('.leaf-lighting'),
+        backLighting: backFace.querySelector('.leaf-lighting'),
+        progress: initialProgress,
+        isDragging: false,
+        willComplete: true,
+        grabNormY: 0.25,
+        duration: 480,
+      };
+
+      this._applyTurnPose(initialProgress, 0.25);
+      return;
+    }
+
+    // Desktop 2-page spread flip
     const frontPageIndex = isForward ? 2 * s + 1 : 2 * targetSpread + 1;
     const backPageIndex = isForward ? 2 * targetSpread : 2 * s;
 
-    // Reveal the newly uncovered stationary half underneath the lifting leaf!
     if (isForward) {
-      // Static left keeps current left page; static right reveals NEXT right page
       this._renderHalfPage('left', 2 * s);
       this._renderHalfPage('right', 2 * targetSpread + 1);
     } else {
-      // Static right keeps current right page; static left reveals PREVIOUS left page
       this._renderHalfPage('left', 2 * targetSpread);
       this._renderHalfPage('right', 2 * s + 1);
     }
-
-    const leaf = document.createElement('div');
-    leaf.className = 'turning-leaf';
 
     const frontFace = document.createElement('div');
     frontFace.className = 'leaf-face leaf-front';
@@ -326,10 +368,11 @@ export class BookFlipEngine {
     this._applyTurnPose(initialProgress, 0.35);
   }
 
-  _startAnimatedTurn(direction, duration = 640) {
+  _startAnimatedTurn(direction, duration) {
     const startP = direction === 'forward' ? 0 : 1;
+    const dur = duration || (this.singlePageMode ? 480 : 640);
     this._prepareLeaf(direction, startP);
-    this._finishTurnAnimation(true, duration);
+    this._finishTurnAnimation(true, dur);
   }
 
   _finishTurnAnimation(willComplete, duration = 600) {
@@ -344,10 +387,9 @@ export class BookFlipEngine {
       ? (turn.direction === 'forward' ? 1 : 0)
       : (turn.direction === 'forward' ? 0 : 1);
 
-    const startFlex = turn.grabNormY || 0.3;
+    const startFlex = turn.grabNormY || 0.25;
     const startTime = performance.now();
 
-    // Trigger natural paper rustle audio
     if (willComplete) {
       this.onTurnSound(turn.direction, 0.9);
     } else {
@@ -359,11 +401,9 @@ export class BookFlipEngine {
 
       const elapsed = now - startTime;
       const t = Math.min(1, elapsed / Math.max(100, turn.duration));
-      // Weighted paper-settle easing: smooth lift with gentle cushioned landing
       const eased = 1 - Math.pow(1 - t, 3.2);
 
       turn.progress = startProgress + (endProgress - startProgress) * eased;
-      // Flex gracefully relaxes to 0 as the page lands flat
       const currentFlex = startFlex * (1 - eased);
       this._applyTurnPose(turn.progress, currentFlex);
 
@@ -391,45 +431,64 @@ export class BookFlipEngine {
 
     this.onSpreadChange(this.currentSpread, this.totalSpreads);
 
-    // Process any queued rapid turns smoothly
     if (this.stepQueue.length > 0) {
       const nextStep = this.stepQueue.shift();
       if (nextStep > 0 && this.canTurnForward()) {
-        this._startAnimatedTurn('forward', 340);
+        this._startAnimatedTurn('forward', 300);
       } else if (nextStep < 0 && this.canTurnReverse()) {
-        this._startAnimatedTurn('reverse', 340);
+        this._startAnimatedTurn('reverse', 300);
       } else {
         this.stepQueue = [];
       }
     }
   }
 
-  /**
-   * Apply realistic 3D rotation, gentle airborne paper arc, subtle corner flex,
-   * dynamic specular lighting across the bending paper, and cast shadows onto
-   * the stationary pages underneath.
-   *
-   * @param {number} p 0 (flat right) -> 0.5 (vertical at spine) -> 1 (flat left)
-   * @param {number} grabNormY -1 (top corner) to +1 (bottom corner)
-   */
   _applyTurnPose(p, grabNormY = 0) {
     const turn = this.activeTurn;
     if (!turn) return;
 
     const clampedP = Math.max(0, Math.min(1, p));
-    const angleDeg = -180 * clampedP;
-    const arc = Math.sin(Math.PI * clampedP); // Peaks at 1.0 when perpendicular
+    const arc = Math.sin(Math.PI * clampedP);
 
-    // Subtle physical paper lift and corner flex while mid-air
+    if (this.singlePageMode) {
+      // Single-page paperback sweep (0deg flat -> -118deg off left edge)
+      const angleDeg = -118 * clampedP;
+      const liftZ = arc * 8;
+      const flexSkewY = grabNormY * arc * 1.4;
+      const fadeOut = clampedP > 0.78 ? Math.max(0, 1 - (clampedP - 0.78) / 0.22) : 1;
+
+      turn.leaf.style.transform = `translateZ(${liftZ.toFixed(2)}px) rotateY(${angleDeg.toFixed(3)}deg) skewY(${flexSkewY.toFixed(2)}deg)`;
+      turn.leaf.style.opacity = fadeOut.toFixed(3);
+
+      const shadeAlpha = (0.04 + clampedP * 0.28).toFixed(3);
+      const specAlpha = (Math.sin(clampedP * Math.PI) * 0.22).toFixed(3);
+      const specPos = Math.round(80 - clampedP * 60);
+      turn.frontLighting.style.background = `linear-gradient(90deg,
+        rgba(15, 10, 5, ${(clampedP * 0.2).toFixed(3)}) 0%,
+        rgba(255, 250, 238, ${specAlpha}) ${specPos}%,
+        rgba(15, 10, 5, ${shadeAlpha}) 100%)`;
+
+      const { castShadowRight } = this.el;
+      const shadowStrength = Math.max(0, 1 - clampedP);
+      const reach = Math.round(25 + shadowStrength * 70);
+      castShadowRight.style.opacity = (0.48 * shadowStrength).toFixed(3);
+      castShadowRight.style.background = `linear-gradient(90deg,
+        rgba(12, 8, 4, 0.58) 0%,
+        rgba(12, 8, 4, 0.2) ${Math.round(reach * 0.45)}%,
+        rgba(12, 8, 4, 0) ${reach}%)`;
+      return;
+    }
+
+    // Desktop 2-page spread pose
+    const angleDeg = -180 * clampedP;
     const liftZ = arc * 12;
     const flexSkewY = grabNormY * arc * 2.1;
 
     turn.leaf.style.transform = `translateZ(${liftZ.toFixed(2)}px) rotateY(${angleDeg.toFixed(3)}deg) skewY(${flexSkewY.toFixed(2)}deg)`;
+    turn.leaf.style.opacity = '1';
 
-    // Dynamic lighting on the turning leaf (simulating overhead reading lamp + curved bend)
     if (clampedP <= 0.5) {
-      // Front face visible (lifting from right)
-      const local = clampedP * 2; // 0 -> 1
+      const local = clampedP * 2;
       const shadeAlpha = (0.04 + local * 0.24).toFixed(3);
       const specAlpha = (Math.sin(local * Math.PI) * 0.26).toFixed(3);
       const specPos = Math.round(82 - local * 58);
@@ -439,9 +498,8 @@ export class BookFlipEngine {
         rgba(15, 10, 5, ${shadeAlpha}) 100%)`;
       turn.backLighting.style.background = 'none';
     } else {
-      // Back face visible (settling onto left)
-      const local = (clampedP - 0.5) * 2; // 0 -> 1
-      const inv = 1 - local; // 1 at vertical -> 0 when flat left
+      const local = (clampedP - 0.5) * 2;
+      const inv = 1 - local;
       const shadeAlpha = (0.03 + inv * 0.25).toFixed(3);
       const specAlpha = (Math.sin(local * Math.PI) * 0.24).toFixed(3);
       const specPos = Math.round(22 + local * 58);
@@ -452,10 +510,8 @@ export class BookFlipEngine {
       turn.frontLighting.style.background = 'none';
     }
 
-    // Dynamic cast shadows on underlying stationary pages
     const { castShadowLeft, castShadowRight } = this.el;
     if (clampedP < 0.5) {
-      // Leaf hovering above right page -> shadow falls across revealed right page
       const intensity = Math.pow(1 - clampedP * 2, 0.75);
       const reach = Math.round(28 + intensity * 68);
       castShadowRight.style.opacity = (0.48 * intensity + 0.08 * arc).toFixed(3);
@@ -464,13 +520,11 @@ export class BookFlipEngine {
         rgba(12, 8, 4, 0.24) ${Math.round(reach * 0.45)}%,
         rgba(12, 8, 4, 0) ${reach}%)`;
 
-      // Soft ambient edge shadow near spine on left page as leaf approaches 90 deg
       castShadowLeft.style.opacity = (arc * 0.22).toFixed(3);
       castShadowLeft.style.background = `linear-gradient(270deg,
         rgba(12, 8, 4, 0.45) 0%,
         rgba(12, 8, 4, 0) 32%)`;
     } else {
-      // Leaf descending over left page -> shadow sweeps across old left page
       const intensity = Math.pow((clampedP - 0.5) * 2, 0.75);
       const openFactor = 1 - intensity;
       const reach = Math.round(24 + openFactor * 72);
@@ -487,9 +541,13 @@ export class BookFlipEngine {
     }
   }
 
-  _renderStaticSpread(spreadIndex) {
-    this._renderHalfPage('left', 2 * spreadIndex);
-    this._renderHalfPage('right', 2 * spreadIndex + 1);
+  _renderStaticSpread(stepIndex) {
+    if (this.singlePageMode) {
+      this._renderHalfPage('right', stepIndex);
+      return;
+    }
+    this._renderHalfPage('left', 2 * stepIndex);
+    this._renderHalfPage('right', 2 * stepIndex + 1);
   }
 
   _renderHalfPage(side, pageIndex) {
@@ -500,7 +558,7 @@ export class BookFlipEngine {
   _updateStacks(spreadIndex) {
     const ratio = this.totalSpreads <= 1 ? 0.5 : spreadIndex / (this.totalSpreads - 1);
     const minW = 2;
-    const maxW = 14;
+    const maxW = this.singlePageMode ? 9 : 14;
     const leftW = Math.round(minW + ratio * (maxW - minW));
     const rightW = Math.round(maxW - ratio * (maxW - minW));
 
