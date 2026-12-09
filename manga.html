@@ -102,10 +102,10 @@
           </div>
 
           <div class="m-filter-pills" role="tablist">
-            <button type="button" class="m-pill active" data-mfilter="all" data-mi18n="filterAll">Барлығы (50+)</button>
+            <button type="button" class="m-pill active" data-mfilter="readable" data-mi18n="filterReadable">Толық главалар</button>
             <button type="button" class="m-pill" data-mfilter="manhwa" data-mi18n="filterManhwa">Маньхва (KR)</button>
             <button type="button" class="m-pill" data-mfilter="manga" data-mi18n="filterManga">Манга (JP)</button>
-            <button type="button" class="m-pill" data-mfilter="originals" data-mi18n="filterOriginals">Оригинал (Дайын)</button>
+            <button type="button" class="m-pill" data-mfilter="anilist" data-mi18n="filterAnilist">AniList Top 50</button>
             <button type="button" class="m-pill" data-mfilter="uploaded" data-mi18n="filterUploaded">Менің тарауларым</button>
           </div>
         </div>
@@ -133,6 +133,12 @@
       </div>
 
       <div class="m-reader-right">
+        <!-- Slide-out Chapters Drawer Button (like Book TOC!) -->
+        <button id="m-chapters-drawer-btn" type="button" class="m-icon-pill m-drawer-trigger" title="Chapters list">
+          <svg viewBox="0 0 20 20" width="15" height="15"><path d="M3.5 5.5h13M3.5 10h13M3.5 14.5h9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span data-mi18n="chaptersDrawerBtn">Главалар</span>
+        </button>
+
         <!-- Mode Toggle: Webtoon Scroll vs 3D Page Flip -->
         <div class="m-mode-toggle" role="group" aria-label="Reading mode">
           <button id="mode-webtoon-btn" type="button" class="m-seg-btn active" data-mi18n="modeWebtoon">Webtoon</button>
@@ -194,6 +200,22 @@
       </div>
       <p class="m-tap-hint" data-mi18n="tapHint">Мәзірді жасыру үшін ортасын басыңыз • Бет аудару: ← / →</p>
     </footer>
+
+    <!-- Book-Style Slide-Out Chapters Drawer inside Reader -->
+    <div id="m-drawer-backdrop" class="m-drawer-backdrop hidden">
+      <aside class="m-chapters-drawer" role="dialog" aria-label="Chapters list">
+        <div class="m-drawer-head">
+          <div>
+            <p class="m-eyebrow" id="m-drawer-series-name">Series</p>
+            <h3 class="m-drawer-title" data-mi18n="chaptersDrawerTitle">Главалар тізімі</h3>
+          </div>
+          <button id="m-close-drawer-btn" class="m-close-btn" type="button" aria-label="Close">
+            <svg viewBox="0 0 20 20" width="18" height="18"><path d="M5 5l10 10M15 5 5 15" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+        <div id="m-drawer-list" class="m-drawer-list"></div>
+      </aside>
+    </div>
   </div>
 
   <!-- ================= UPLOAD .CBZ / IMAGES MODAL ================= -->
@@ -262,6 +284,9 @@
             <h2 id="detail-title" class="m-detail-title">Title</h2>
             <p id="detail-native" class="m-detail-native"></p>
             <div id="detail-genres" class="m-detail-genres"></div>
+            <div id="detail-cta-row" class="m-detail-cta-row hidden">
+              <button id="detail-read-cta" class="m-btn-primary m-btn-sm" type="button">1-тараудан оқу →</button>
+            </div>
           </div>
         </div>
 
@@ -272,8 +297,8 @@
 
         <div class="m-detail-chapters-box">
           <div class="m-detail-chapters-head">
-            <h3 data-mi18n="detailChaptersTitle">Осы тайтлдың жүктелген тараулары</h3>
-            <label class="m-btn-primary m-btn-sm m-file-btn">
+            <h3 id="detail-chapters-heading" data-mi18n="detailChaptersTitle">Осы тайтлдың жүктелген тараулары</h3>
+            <label id="detail-add-chapter-wrap" class="m-btn-primary m-btn-sm m-file-btn">
               <span data-mi18n="detailAddChapter">+ Тарау қосу (.CBZ / суреттер)</span>
               <input id="detail-chapter-file" type="file" multiple accept=".cbz,.zip,image/jpeg,image/png,image/webp" class="sr-only" />
             </label>

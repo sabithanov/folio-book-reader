@@ -1284,6 +1284,189 @@ async function handleUploadBook(req, urlObj, res) {
   }
 }
 
+const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|avif)$/i;
+const CBZ_EXT_RE = /\.(cbz|zip)$/i;
+
+function naturalSort(a, b) {
+  return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' });
+}
+
+function handleLocalMangaList(res) {
+  const mangaRoot = path.join(ROOT, 'user_manga');
+  if (!fs.existsSync(mangaRoot)) {
+    return sendJson(res, 200, { series: [] });
+  }
+
+  const series = [];
+  let entries = [];
+  try {
+    entries = fs.readdirSync(mangaRoot, { withFileTypes: true }).sort((a, b) => naturalSort(a.name, b.name));
+  } catch {
+    return sendJson(res, 200, { series: [] });
+  }
+
+  for (const entry of entries) {
+    if (entry.name.startsWith('.')) continue;
+
+    // Case 1: Top-level .cbz/.zip file -> single-chapter series
+    if (entry.isFile() && CBZ_EXT_RE.test(entry.name)) {
+      const title = entry.name.replace(CBZ_EXT_RE, '').replace(/[_]+/g, ' ').trim();
+      const rel = entry.name;
+      series.push({
+        id: `local-manga-${encodeURIComponent(rel)}`,
+        source: 'local-folder',
+        format: 'manhwa',
+        readingDirection: 'ltr',
+        defaultMode: 'page3d',
+        country: 'LOCAL',
+        rating: 'LOCAL',
+        author: 'user_manga/',
+        title: { kk: title, ru: title, en: title },
+        genre: { kk: 'Жеке кітапхана · CBZ', ru: 'Личная библиотека · CBZ', en: 'My Folder · CBZ' },
+        synopsis: {
+          kk: `Компьютеріңіздегі user_manga/${rel} файлынан автоматты жүктелді.`,
+          ru: `Загружено автоматически из вашей папки user_manga/${rel}.`,
+          en: `Loaded automatically from your local user_manga/${rel} folder.`,
+        },
+        status: { kk: '1 ГЛАВА · ЛОКАЛДЫ', ru: '1 ГЛАВА · ЛОКАЛЬНО', en: '1 CH · LOCAL' },
+        coverUrl: '',
+        chapters: [
+          {
+            id: `lch-${encodeURIComponent(rel)}`,
+            number: 1,
+            title: { kk: `1-тарау · ${title}`, ru: `Глава 1 · ${title}`, en: `Chapter 1 · ${title}` },
+            cbzUrl: `/api/local-manga/cbz?path=${encodeURIComponent(rel)}`,
+          },
+        ],
+      });
+      continue;
+    }
+
+    // Case 2: Series directory containing chapter subfolders, .cbz files, or direct images
+    if (entry.isDirectory()) {
+      const seriesDir = path.join(mangaRoot, entry.name);
+      let children = [];
+      try {
+        children = fs.readdirSync(seriesDir, { withFileTypes: true }).sort((a, b) => naturalSort(a.name, b.name));
+      } catch {
+        continue;
+      }
+
+      const chapters = [];
+      let coverUrl = '';
+      const directImages = [];
+
+      for (const ch of children) {
+        if (ch.name.startsWith('.')) continue;
+        if (ch.isFile() && IMAGE_EXT_RE.test(ch.name)) {
+          const relPath = `${entry.name}/${ch.name}`;
+          const imgUrl = `/api/local-manga/image?path=${encodeURIComponent(relPath)}`;
+          if (/^cover\./i.test(ch.name)) {
+            coverUrl = imgUrl;
+          } else {
+            directImages.push(imgUrl);
+          }
+        } else if (ch.isFile() && CBZ_EXT_RE.test(ch.name)) {
+          const chName = ch.name.replace(CBZ_EXT_RE, '').replace(/[_]+/g, ' ').trim();
+          const relPath = `${entry.name}/${ch.name}`;
+          chapters.push({
+            id: `lch-${encodeURIComponent(relPath)}`,
+            number: chapters.length + 1,
+            title: { kk: chName, ru: chName, en: chName },
+            cbzUrl: `/api/local-manga/cbz?path=${encodeURIComponent(relPath)}`,
+          });
+        } else if (ch.isDirectory()) {
+          const chDir = path.join(seriesDir, ch.name);
+          let imgs = [];
+          try {
+            imgs = fs
+              .readdirSync(chDir)
+              .filter((f) => IMAGE_EXT_RE.test(f))
+              .sort(naturalSort)
+              .map((f) => `/api/local-manga/image?path=${encodeURIComponent(`${entry.name}/${ch.name}/${f}`)}`);
+          } catch {
+            imgs = [];
+          }
+          if (imgs.length > 0) {
+            if (!coverUrl) coverUrl = imgs[0];
+            chapters.push({
+              id: `lch-${encodeURIComponent(`${entry.name}/${ch.name}`)}`,
+              number: chapters.length + 1,
+              title: { kk: `${ch.name} (${imgs.length} бет)`, ru: `${ch.name} (${imgs.length} стр.)`, en: `${ch.name} (${imgs.length} p.)` },
+              pages: imgs,
+            });
+          }
+        }
+      }
+
+      if (directImages.length > 0) {
+        if (!coverUrl) coverUrl = directImages[0];
+        chapters.unshift({
+          id: `lch-${encodeURIComponent(entry.name)}-root`,
+          number: 1,
+          title: { kk: `1-тарау (${directImages.length} бет)`, ru: `Глава 1 (${directImages.length} стр.)`, en: `Chapter 1 (${directImages.length} p.)` },
+          pages: directImages,
+        });
+      }
+
+      if (chapters.length > 0) {
+        const title = entry.name.replace(/[_]+/g, ' ').trim();
+        series.push({
+          id: `local-manga-${encodeURIComponent(entry.name)}`,
+          source: 'local-folder',
+          format: 'manhwa',
+          readingDirection: 'ltr',
+          defaultMode: 'page3d',
+          country: 'LOCAL',
+          rating: 'LOCAL',
+          author: `user_manga/${entry.name}`,
+          title: { kk: title, ru: title, en: title },
+          genre: { kk: 'Менің папкаларым · Толық главалар', ru: 'Мои папки · Полные главы', en: 'My Local Folder · Full Chapters' },
+          synopsis: {
+            kk: `user_manga/${entry.name} папкасынан автоматты табылған ${chapters.length} тарау.`,
+            ru: `Найдено ${chapters.length} глав в локальной папке user_manga/${entry.name}.`,
+            en: `Auto-detected ${chapters.length} chapter(s) from user_manga/${entry.name}.`,
+          },
+          status: {
+            kk: `${chapters.length} ГЛАВА · ЛОКАЛДЫ`,
+            ru: `${chapters.length} ГЛАВ · ЛОКАЛЬНО`,
+            en: `${chapters.length} CHS · LOCAL`,
+          },
+          coverUrl,
+          chapters,
+        });
+      }
+    }
+  }
+
+  return sendJson(res, 200, { series });
+}
+
+function handleLocalMangaFile(urlObj, res, expectedRe) {
+  const rel = urlObj.searchParams.get('path') || '';
+  const mangaRoot = path.resolve(ROOT, 'user_manga');
+  const fullPath = path.resolve(mangaRoot, rel);
+  if (!fullPath.startsWith(mangaRoot + path.sep) || !expectedRe.test(fullPath)) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+  fs.stat(fullPath, (err, stats) => {
+    if (err || !stats.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/plain' });
+      res.end('Not found');
+      return;
+    }
+    const ext = path.extname(fullPath).toLowerCase();
+    const mime = MIME_TYPES[ext] || (CBZ_EXT_RE.test(ext) ? 'application/zip' : 'application/octet-stream');
+    res.writeHead(200, {
+      'Content-Type': mime,
+      'Cache-Control': 'public, max-age=3600',
+    });
+    fs.createReadStream(fullPath).pipe(res);
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   const urlObj = new URL(req.url || '/', `http://127.0.0.1:${PORT}`);
   const pathname = urlObj.pathname;
@@ -1307,6 +1490,17 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === '/api/upload-book' && req.method === 'POST') {
     return handleUploadBook(req, urlObj, res);
+  }
+
+  // Local user_manga/ folder discovery & chapter streaming APIs
+  if (pathname === '/api/local-manga') {
+    return handleLocalMangaList(res);
+  }
+  if (pathname === '/api/local-manga/image') {
+    return handleLocalMangaFile(urlObj, res, IMAGE_EXT_RE);
+  }
+  if (pathname === '/api/local-manga/cbz') {
+    return handleLocalMangaFile(urlObj, res, CBZ_EXT_RE);
   }
 
   // Online Public-Domain Library API routes

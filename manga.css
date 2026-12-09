@@ -461,6 +461,32 @@ html, body {
   color: #111;
 }
 
+.badge-open {
+  background: rgba(16, 185, 129, 0.24);
+  border: 1px solid rgba(52, 211, 153, 0.65);
+  color: #d1fae5;
+}
+
+.badge-local {
+  background: rgba(245, 158, 11, 0.24);
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  color: #fef3c7;
+}
+
+.manga-progress-badge {
+  position: absolute;
+  bottom: 10px;
+  left: 10px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(11, 13, 19, 0.82);
+  border: 1px solid rgba(56, 189, 248, 0.5);
+  color: #7dd3fc;
+  font-size: 0.66rem;
+  font-weight: 700;
+  backdrop-filter: blur(6px);
+}
+
 .manga-rating-badge {
   position: absolute;
   top: 12px;
@@ -1196,6 +1222,138 @@ html, body {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+.m-detail-cta-row {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.m-detail-chapters-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 330px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+.m-chapter-row.is-read {
+  border-color: rgba(52, 211, 153, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+}
+
+.m-read-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #6ee7b7;
+  margin-left: 8px;
+}
+
+/* Book-Style Slide-Out Chapters Drawer inside Reader */
+.m-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(4, 6, 10, 0.65);
+  backdrop-filter: blur(5px);
+  display: flex;
+  justify-content: flex-end;
+}
+
+.m-chapters-drawer {
+  width: min(360px, 88vw);
+  height: 100%;
+  background: #121622;
+  border-left: 1px solid var(--m-border);
+  display: flex;
+  flex-direction: column;
+  padding: 18px 16px max(18px, env(safe-area-inset-bottom));
+  box-shadow: -20px 0 50px rgba(0, 0, 0, 0.65);
+}
+
+.m-drawer-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--m-border);
+}
+
+.m-drawer-title {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+}
+
+.m-drawer-list {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 12px;
+}
+
+.m-drawer-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--m-border);
+  background: rgba(255, 255, 255, 0.03);
+  color: #f3f5fa;
+  font-size: 0.82rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.m-drawer-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.m-drawer-item.active {
+  background: rgba(244, 63, 94, 0.18);
+  border-color: rgba(244, 63, 94, 0.6);
+  font-weight: 700;
+}
+
+.m-drawer-item.is-read:not(.active) {
+  opacity: 0.78;
+}
+
+.m-drawer-item-meta {
+  font-size: 0.7rem;
+  color: var(--m-muted);
+  white-space: nowrap;
+}
+
+.m-drawer-trigger {
+  padding: 6px 11px;
+}
+
+/* Realistic book-spine depth in 3D Manga mode */
+.m3d-book-frame::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 24px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0.42), transparent);
+  pointer-events: none;
+  z-index: 12;
+  border-radius: 6px 0 0 6px;
 }
 
 .m-genre-chip {
