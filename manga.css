@@ -1,0 +1,1232 @@
+/* ==========================================================================
+   FOLIO — MANGA & MANHWA STUDIO (Dark Cinematic + Mobile-First)
+   ========================================================================== */
+
+:root {
+  --m-bg: #0b0d13;
+  --m-surface: #131722;
+  --m-surface-elevated: #1b2130;
+  --m-border: rgba(255, 255, 255, 0.1);
+  --m-ink: #f3f5fa;
+  --m-muted: #9aa3b8;
+  --m-accent: #f43f5e;
+  --m-accent-glow: rgba(244, 63, 94, 0.28);
+  --m-cyan: #38bdf8;
+  --m-gold: #eab308;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-display: 'Cormorant Garamond', Georgia, serif;
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: var(--m-bg);
+  color: var(--m-ink);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* ==========================================================================
+   HEADER & CROSS-PAGE NAV
+   ========================================================================== */
+
+.m-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  backdrop-filter: blur(16px);
+  background: rgba(11, 13, 19, 0.86);
+  border-bottom: 1px solid var(--m-border);
+}
+
+.m-header-inner {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 13px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.m-brand {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-decoration: none;
+  color: inherit;
+}
+
+.m-brand-mark {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #f43f5e 0%, #9f1239 100%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 6px 18px var(--m-accent-glow);
+}
+
+.m-brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.m-brand-name {
+  font-family: var(--font-display);
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  line-height: 1;
+}
+
+.m-brand-tag {
+  font-size: 0.67rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--m-muted);
+  margin-top: 2px;
+}
+
+.m-section-nav {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--m-border);
+  gap: 2px;
+}
+
+.m-nav-link {
+  text-decoration: none;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--m-muted);
+  white-space: nowrap;
+  transition: all 0.18s ease;
+}
+
+.m-nav-link:hover {
+  color: #fff;
+}
+
+.m-nav-link.active {
+  background: var(--m-accent);
+  color: #fff;
+  box-shadow: 0 4px 12px var(--m-accent-glow);
+}
+
+.m-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.m-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.m-search-icon {
+  position: absolute;
+  left: 12px;
+  color: var(--m-muted);
+  pointer-events: none;
+}
+
+.m-search-wrap input {
+  width: 220px;
+  padding: 8px 14px 8px 36px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--m-ink);
+  font-size: 0.84rem;
+  transition: border-color 0.2s, width 0.25s;
+}
+
+.m-search-wrap input:focus {
+  outline: none;
+  border-color: var(--m-accent);
+  width: 260px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.m-lang-switcher {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--m-border);
+  gap: 2px;
+}
+
+.m-lang-pill {
+  border: none;
+  background: transparent;
+  padding: 5px 9px;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: var(--m-muted);
+  cursor: pointer;
+}
+
+.m-lang-pill.active {
+  background: #f3f5fa;
+  color: #0b0d13;
+}
+
+.m-btn-primary,
+.m-btn-accent,
+.m-btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.16s ease, opacity 0.18s ease, background 0.18s ease;
+}
+
+.m-btn-primary {
+  border: none;
+  background: linear-gradient(135deg, #f43f5e 0%, #e11d48 100%);
+  color: #fff;
+  box-shadow: 0 8px 22px var(--m-accent-glow);
+}
+
+.m-btn-primary:hover {
+  transform: translateY(-1px);
+}
+
+.m-btn-accent {
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  background: rgba(56, 189, 248, 0.12);
+  color: #bae6fd;
+}
+
+.m-btn-accent:hover {
+  background: rgba(56, 189, 248, 0.22);
+}
+
+.m-btn-secondary {
+  border: 1px solid var(--m-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--m-ink);
+}
+
+.m-btn-secondary:disabled,
+.m-btn-primary:disabled {
+  opacity: 0.35;
+  cursor: default;
+  transform: none;
+}
+
+/* ==========================================================================
+   MAIN CATALOG & HERO
+   ========================================================================== */
+
+.m-main {
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+
+.m-hero {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  align-items: center;
+  gap: 36px;
+  padding: 38px 42px;
+  margin-bottom: 42px;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 82% 22%, rgba(56, 189, 248, 0.2), transparent 44%),
+    radial-gradient(circle at 18% 82%, rgba(244, 63, 94, 0.2), transparent 46%),
+    linear-gradient(135deg, #131826 0%, #0d101a 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.45);
+}
+
+.m-eyebrow {
+  margin: 0 0 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: #38bdf8;
+}
+
+.m-hero-title {
+  margin: 0 0 14px;
+  font-family: var(--font-display);
+  font-size: clamp(2.1rem, 4vw, 3.2rem);
+  font-weight: 700;
+  line-height: 1.08;
+}
+
+.m-hero-title em {
+  font-style: italic;
+  color: #fda4af;
+}
+
+.m-hero-desc {
+  margin: 0 0 24px;
+  max-width: 540px;
+  font-size: 0.94rem;
+  line-height: 1.65;
+  color: rgba(243, 245, 250, 0.76);
+}
+
+.m-hero-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.m-hero-hints {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--m-muted);
+}
+
+.m-hero-poster {
+  display: flex;
+  justify-content: center;
+  perspective: 900px;
+}
+
+.m-hero-card-3d {
+  width: 220px;
+  height: 310px;
+  border-radius: 14px;
+  overflow: hidden;
+  position: relative;
+  border: 2px solid rgba(56, 189, 248, 0.45);
+  box-shadow: 0 24px 48px rgba(0, 0, 0, 0.6), 0 0 36px rgba(56, 189, 248, 0.2);
+  transform: rotateY(-12deg) rotateX(3deg);
+  transition: transform 0.35s ease;
+  cursor: pointer;
+}
+
+.m-hero-card-3d:hover {
+  transform: rotateY(-4deg) translateY(-6px);
+}
+
+.m-section-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.m-section-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 2rem;
+}
+
+.m-filter-pills {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.m-pill {
+  padding: 7px 15px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--m-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.m-pill.active {
+  background: var(--m-accent);
+  border-color: var(--m-accent);
+  color: #fff;
+}
+
+/* Manga Poster Grid */
+.manga-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(245px, 1fr));
+  gap: 24px;
+}
+
+.manga-card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 18px;
+  overflow: hidden;
+  background: var(--m-surface);
+  border: 1px solid var(--m-border);
+  cursor: pointer;
+  transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.manga-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(244, 63, 94, 0.55);
+  box-shadow: 0 20px 42px rgba(0, 0, 0, 0.45);
+}
+
+.manga-poster-wrap {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  background: #080a10;
+}
+
+.manga-cover-svg,
+.manga-cover-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.manga-poster-grad {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.2) 0%, transparent 45%, rgba(11, 13, 19, 0.92) 100%);
+  pointer-events: none;
+}
+
+.manga-format-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  backdrop-filter: blur(8px);
+}
+
+.badge-manhwa {
+  background: rgba(56, 189, 248, 0.24);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  color: #e0f2fe;
+}
+
+.badge-manga {
+  background: rgba(255, 255, 255, 0.88);
+  color: #111;
+}
+
+.manga-rating-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(11, 13, 19, 0.78);
+  border: 1px solid rgba(234, 179, 8, 0.4);
+  color: #fde047;
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.manga-card-body {
+  padding: 15px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+
+.manga-card-genre {
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #38bdf8;
+  margin-bottom: 4px;
+}
+
+.manga-card-title {
+  margin: 0 0 4px;
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.manga-card-author {
+  margin: 0 0 8px;
+  font-size: 0.78rem;
+  color: var(--m-muted);
+}
+
+.manga-card-synopsis {
+  margin: 0 0 14px;
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: rgba(243, 245, 250, 0.66);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  max-height: calc(1.5em * 2);
+}
+
+.manga-card-foot {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--m-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.76rem;
+  color: var(--m-muted);
+}
+
+.manga-card-cta {
+  font-weight: 700;
+  color: #fda4af;
+}
+
+.m-empty {
+  text-align: center;
+  padding: 48px 16px;
+  color: var(--m-muted);
+}
+
+/* ==========================================================================
+   MANGA & MANHWA READER VIEW (WEBTOON SCROLL + 3D RTL/LTR FLIP)
+   ========================================================================== */
+
+.m-reader-view {
+  position: fixed;
+  inset: 0;
+  height: 100dvh;
+  z-index: 60;
+  background: #07080c;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.m-reader-topbar {
+  height: 56px;
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(13, 16, 24, 0.92);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--m-border);
+  z-index: 40;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.m-reader-view.hud-hidden .m-reader-topbar {
+  transform: translateY(-100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.m-reader-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  flex: 1;
+}
+
+.m-icon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 12px 7px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--m-border);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.m-reader-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.m-reader-title {
+  font-weight: 700;
+  font-size: 0.96rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.m-chapter-select {
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--m-border);
+  background: #1b2130;
+  color: #fff;
+  font-size: 0.78rem;
+  max-width: 210px;
+}
+
+.m-reader-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.m-mode-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--m-border);
+}
+
+.m-seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--m-muted);
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.m-seg-btn.active {
+  background: var(--m-accent);
+  color: #fff;
+}
+
+.m-dir-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  background: rgba(56, 189, 248, 0.14);
+  color: #bae6fd;
+  font-size: 0.72rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Webtoon Vertical Scroll Stage */
+.webtoon-stage {
+  flex: 1;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 0 80px;
+  background: #06070a;
+}
+
+.webtoon-strip {
+  width: min(760px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+
+.webtoon-strip .manga-page-frame {
+  border-radius: 0;
+}
+
+.webtoon-strip .uploaded-comic-img {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.webtoon-chapter-nav {
+  width: min(760px, 100%);
+  margin: 28px auto 0;
+  padding: 0 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* 3D Page-Flip Manga Stage (RTL / LTR!) */
+.page3d-stage {
+  flex: 1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px 70px;
+  perspective: 2000px;
+  overflow: hidden;
+}
+
+.m3d-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1px solid var(--m-border);
+  background: rgba(19, 23, 34, 0.85);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  z-index: 30;
+}
+
+.m3d-nav-left { left: 16px; }
+.m3d-nav-right { right: 16px; }
+.m3d-nav-btn:disabled { opacity: 0.22; cursor: default; }
+
+.m3d-book-frame {
+  position: relative;
+  height: 100%;
+  max-height: calc(100dvh - 132px);
+  aspect-ratio: 800 / 1120;
+  max-width: 100%;
+  transform-style: preserve-3d;
+  filter: drop-shadow(0 24px 44px rgba(0, 0, 0, 0.7));
+}
+
+.m3d-page-slot,
+.m3d-turning-leaf {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0d0f14;
+}
+
+.m3d-turning-leaf {
+  z-index: 15;
+  backface-visibility: hidden;
+  will-change: transform, opacity;
+  box-shadow: 0 0 28px rgba(0, 0, 0, 0.55);
+}
+
+.m3d-page-slot .manga-page-frame,
+.m3d-turning-leaf .manga-page-frame {
+  width: 100%;
+  height: 100%;
+}
+
+.m3d-page-slot .uploaded-comic-img,
+.m3d-turning-leaf .uploaded-comic-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #08090d;
+  display: block;
+}
+
+.m3d-tap-zone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 20;
+  cursor: pointer;
+}
+
+.m3d-tap-left { left: 0; width: 34%; }
+.m3d-tap-center { left: 34%; width: 32%; }
+.m3d-tap-right { right: 0; width: 34%; }
+
+/* ==========================================================================
+   ILLUSTRATED COMIC PANELS & SPEECH BUBBLES (TRILINGUAL LIVE OVERLAY)
+   ========================================================================== */
+
+.manga-page-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 800 / 1120;
+  overflow: hidden;
+  background: #0a0c12;
+}
+
+.manga-panel-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.manga-overlay-layer {
+  position: absolute;
+  inset: 0;
+  padding: 5%;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.comic-narrator {
+  align-self: flex-start;
+  max-width: 78%;
+  padding: 10px 14px;
+  background: rgba(10, 14, 24, 0.9);
+  border: 2px solid #38bdf8;
+  color: #f3f6fc;
+  font-size: clamp(0.76rem, 1.8vw, 0.96rem);
+  font-weight: 500;
+  line-height: 1.45;
+  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.65);
+}
+
+.narrator-bw {
+  background: #fff;
+  border-color: #111;
+  color: #111;
+  box-shadow: 4px 4px 0 #111;
+}
+
+.comic-system-box {
+  align-self: center;
+  width: min(86%, 440px);
+  padding: 14px 18px;
+  border-radius: 8px;
+  background: rgba(7, 18, 38, 0.92);
+  border: 2px solid #38bdf8;
+  box-shadow: 0 0 28px rgba(56, 189, 248, 0.42), inset 0 0 16px rgba(56, 189, 248, 0.16);
+  color: #e0f2fe;
+}
+
+.sys-head {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.2em;
+  color: #38bdf8;
+  margin-bottom: 6px;
+}
+
+.sys-body {
+  font-size: clamp(0.78rem, 1.8vw, 0.95rem);
+  font-weight: 600;
+  line-height: 1.48;
+  white-space: pre-line;
+}
+
+.comic-sfx {
+  align-self: center;
+  font-family: 'Bangers', Impact, var(--font-ui);
+  font-size: clamp(2rem, 5.5vw, 3.6rem);
+  letter-spacing: 0.08em;
+  color: #fef08a;
+  text-shadow: 3px 3px 0 #be123c, -2px -2px 0 #090d16, 0 0 22px rgba(244, 63, 94, 0.7);
+  transform: rotate(-8deg);
+}
+
+.sfx-bw {
+  color: #fff;
+  text-shadow: 4px 4px 0 #111, -2px -2px 0 #111;
+}
+
+.comic-bubble {
+  max-width: 74%;
+  padding: 12px 16px;
+  border-radius: 22px;
+  background: #ffffff;
+  color: #111318;
+  border: 2.5px solid #111318;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  font-size: clamp(0.78rem, 1.8vw, 0.96rem);
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.comic-bubble p {
+  margin: 0;
+}
+
+.bubble-speaker {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #e11d48;
+  margin-bottom: 3px;
+}
+
+.bubble-bw .bubble-speaker {
+  color: #333;
+}
+
+.bubble-top-right { align-self: flex-end; }
+.bubble-mid-left { align-self: flex-start; }
+.bubble-bot-right { align-self: flex-end; }
+
+.bubble-shout {
+  background: #fef9c3;
+  border-width: 3px;
+  border-radius: 10px;
+  text-transform: uppercase;
+  font-weight: 800;
+  box-shadow: 5px 5px 0 #111;
+}
+
+.bubble-thought {
+  border-style: dashed;
+  background: #f1f5f9;
+  font-style: italic;
+}
+
+/* Reader Footer */
+.m-reader-footer {
+  padding: 8px 16px max(10px, env(safe-area-inset-bottom));
+  background: rgba(13, 16, 24, 0.94);
+  border-top: 1px solid var(--m-border);
+  z-index: 40;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.m-reader-view.hud-hidden .m-reader-footer {
+  transform: translateY(100%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.m-footer-inner {
+  max-width: 740px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.m-footer-inner input[type='range'] {
+  flex: 1;
+  accent-color: var(--m-accent);
+  cursor: pointer;
+}
+
+.m-page-counter,
+.m-progress-pct {
+  font-size: 0.78rem;
+  color: var(--m-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.m-mob-btn {
+  display: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--m-border);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.m-tap-hint {
+  margin: 4px 0 0;
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--m-muted);
+  opacity: 0.72;
+}
+
+/* ==========================================================================
+   MODAL & TOAST
+   ========================================================================== */
+
+.m-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: rgba(4, 6, 10, 0.72);
+  backdrop-filter: blur(6px);
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+
+.m-modal-card {
+  width: min(560px, 100%);
+  max-height: 92dvh;
+  overflow-y: auto;
+  background: #141925;
+  border: 1px solid var(--m-border);
+  border-radius: 22px;
+  padding: 24px 26px;
+  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.65);
+}
+
+.m-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  margin-bottom: 18px;
+}
+
+.m-modal-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.8rem;
+}
+
+.m-close-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--m-border);
+  background: transparent;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.m-upload-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.m-form-two {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.m-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.8rem;
+  color: var(--m-muted);
+}
+
+.m-field input[type='text'],
+.m-field select {
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--m-border);
+  background: #0d1018;
+  color: #fff;
+  font-size: 0.88rem;
+}
+
+.m-upload-status {
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: rgba(56, 189, 248, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.m-upload-tip {
+  margin: -4px 0 0;
+  font-size: 0.76rem;
+  line-height: 1.45;
+  color: var(--m-muted);
+}
+
+.m-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.m-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 100;
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: #1b2130;
+  color: #fff;
+  border: 1px solid rgba(244, 63, 94, 0.45);
+  font-size: 0.84rem;
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.55);
+}
+
+/* ==========================================================================
+   MOBILE OPTIMIZATION (<= 820px & <= 680px)
+   ========================================================================== */
+
+@media (max-width: 920px) {
+  .m-hero {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding: 28px 22px;
+  }
+
+  .m-hero-desc {
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  .m-hero-cta-row,
+  .m-hero-hints {
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 780px) {
+  .m3d-nav-btn {
+    display: none;
+  }
+
+  .m-mob-btn {
+    display: grid;
+  }
+
+  .page3d-stage {
+    padding: 8px 10px;
+  }
+
+  .m-tap-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .m-header-inner {
+    flex-wrap: wrap;
+    padding: 11px 14px;
+    gap: 10px;
+  }
+
+  .m-section-nav {
+    margin-left: auto;
+  }
+
+  .m-nav-link {
+    padding: 5px 10px;
+    font-size: 0.74rem;
+  }
+
+  .m-header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .m-search-wrap {
+    flex: 1 1 100%;
+    order: 3;
+  }
+
+  .m-search-wrap input,
+  .m-search-wrap input:focus {
+    width: 100%;
+  }
+
+  .m-main {
+    padding: 18px 14px 48px;
+  }
+
+  .m-hero-card-3d {
+    width: 160px;
+    height: 224px;
+  }
+
+  .m-filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    width: 100%;
+    scrollbar-width: none;
+  }
+
+  .m-filter-pills::-webkit-scrollbar {
+    display: none;
+  }
+
+  .m-pill {
+    flex-shrink: 0;
+  }
+
+  /* Clean 2-column manga poster grid on mobile phones (like Webtoon / Mangadex!) */
+  .manga-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .manga-card-body {
+    padding: 10px 11px 12px;
+  }
+
+  .manga-card-title {
+    font-size: 0.9rem;
+  }
+
+  .manga-card-synopsis {
+    display: none;
+  }
+
+  .m-reader-topbar {
+    height: 52px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .m-icon-pill span {
+    display: none;
+  }
+
+  .m-reader-title {
+    display: none;
+  }
+
+  .m-chapter-select {
+    max-width: 120px;
+    font-size: 0.72rem;
+  }
+
+  .m-seg-btn {
+    padding: 4px 8px;
+    font-size: 0.68rem;
+  }
+
+  .m-lang-compact .m-lang-pill {
+    padding: 4px 6px;
+    font-size: 0.64rem;
+  }
+
+  .m-form-two {
+    grid-template-columns: 1fr;
+  }
+}

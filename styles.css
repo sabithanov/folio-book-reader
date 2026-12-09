@@ -204,6 +204,36 @@ kbd {
   margin-top: 2px;
 }
 
+.section-nav {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(31, 26, 21, 0.07);
+  border: 1px solid var(--border-subtle);
+  gap: 2px;
+}
+
+.section-nav-link {
+  text-decoration: none;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.section-nav-link:hover {
+  color: var(--ink-primary);
+}
+
+.section-nav-link.active {
+  background: var(--ink-primary);
+  color: #f6efe3;
+}
+
 .header-actions {
   display: flex;
   align-items: center;
@@ -2690,6 +2720,15 @@ kbd {
     width: 100%;
     justify-content: space-between;
     gap: 8px;
+  }
+
+  .section-nav {
+    margin-left: auto;
+  }
+
+  .section-nav-link {
+    padding: 5px 10px;
+    font-size: 0.74rem;
   }
 
   .search-wrap {

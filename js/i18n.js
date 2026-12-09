@@ -11,6 +11,8 @@ export const SUPPORTED_LANGS = [
 export const UI_STRINGS = {
   kk: {
     brandTag: 'Интерактивті кітапхана',
+    navBooks: 'Кітаптар',
+    navManga: 'Манга & Маньхва',
     searchPlaceholder: 'Кітап, автор, жанр іздеу…',
     bindOwnBook: 'Өз кітабыңды қос',
     heroEyebrow: 'Көптілді цифрлық кітапхана',
@@ -143,6 +145,8 @@ export const UI_STRINGS = {
 
   ru: {
     brandTag: 'Интерактивная читальня',
+    navBooks: 'Книги',
+    navManga: 'Манга и Маньхва',
     searchPlaceholder: 'Поиск книг, авторов, жанров…',
     bindOwnBook: 'Добавить свою книгу',
     heroEyebrow: 'Мультиязычная цифровая библиотека',
@@ -275,6 +279,8 @@ export const UI_STRINGS = {
 
   en: {
     brandTag: 'Interactive Reading Room',
+    navBooks: 'Books',
+    navManga: 'Manga & Manhwa',
     searchPlaceholder: 'Search titles, authors, genres…',
     bindOwnBook: 'Bind Your Own Book',
     heroEyebrow: 'Multilingual Tactile Library',
