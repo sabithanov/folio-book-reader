@@ -53,6 +53,7 @@ function escapeHtml(str = '') {
 const state = {
   savedFullBooks: new Map(), // id -> full book object with `.chapters` (loaded from IndexedDB)
   localFolderBooks: [], // Instant metadata for all .epub / .fb2 / .txt books in user_books/
+  extraCatalogBooks: [], // 101+ pre-bundled complete public-domain books from data/books/extra-catalog.json
   onlineSearchResults: null, // Non-null when user searched 70,000+ online archive
   progress: readStore(STORAGE_KEYS.PROGRESS, {}),
   bookmarks: readStore(STORAGE_KEYS.BOOKMARKS, {}),
@@ -92,7 +93,10 @@ function getCatalogEntries() {
   }
 
   // 2. Any other saved/uploaded books in IndexedDB not already listed
-  const catalogIds = new Set(BOOKS_CATALOG.map((b) => b.id));
+  const catalogIds = new Set([
+    ...BOOKS_CATALOG.map((b) => b.id),
+    ...state.extraCatalogBooks.map((b) => b.id),
+  ]);
   for (const book of state.savedFullBooks.values()) {
     if (!seenIds.has(book.id) && !catalogIds.has(book.id)) {
       seenIds.add(book.id);
@@ -100,8 +104,14 @@ function getCatalogEntries() {
     }
   }
 
-  // 3. Curated 20 full-length public-domain classics
+  // 3. Curated 20 flagship + 101 extended complete full-length public-domain classics (121 total!)
   for (const b of BOOKS_CATALOG) {
+    if (!seenIds.has(b.id)) {
+      seenIds.add(b.id);
+      combined.push(b);
+    }
+  }
+  for (const b of state.extraCatalogBooks) {
     if (!seenIds.has(b.id)) {
       seenIds.add(b.id);
       combined.push(b);
@@ -122,6 +132,7 @@ const els = {
   sortSelect: document.getElementById('catalog-sort'),
   genreFilters: document.getElementById('genre-filters'),
   bookGrid: document.getElementById('book-grid'),
+  catalogCountBadge: document.getElementById('catalog-count-badge'),
   catalogEmpty: document.getElementById('catalog-empty'),
   resetFiltersBtn: document.getElementById('reset-filters-btn'),
   heroShowcase: document.getElementById('hero-showcase'),
@@ -615,6 +626,10 @@ function renderCatalogGrid() {
     books.sort((a, b) => Number(Boolean(b.featured)) - Number(Boolean(a.featured)));
   }
 
+  if (els.catalogCountBadge) {
+    els.catalogCountBadge.textContent = String(books.length);
+  }
+
   if (books.length === 0) {
     els.bookGrid.innerHTML = '';
     els.catalogEmpty.classList.remove('hidden');
@@ -772,7 +787,8 @@ async function openCatalogBook(bookId) {
   let fullBook = state.savedFullBooks.get(bookId);
   const catalogMeta =
     getCatalogEntries().find((b) => b.id === bookId) ||
-    BOOKS_CATALOG.find((b) => b.id === bookId);
+    BOOKS_CATALOG.find((b) => b.id === bookId) ||
+    state.extraCatalogBooks.find((b) => b.id === bookId);
 
   if (!fullBook && catalogMeta && catalogMeta.chapters?.length) {
     fullBook = catalogMeta;
@@ -1551,15 +1567,31 @@ async function loadLocalUserBooksFolder() {
   }
 }
 
+async function loadExtraCatalogBooks() {
+  try {
+    const res = await fetch('./data/books/extra-catalog.json');
+    if (!res.ok) return [];
+    const list = await res.json();
+    return Array.isArray(list) ? list : [];
+  } catch (err) {
+    console.warn('Extra catalog load skipped:', err.message);
+    return [];
+  }
+}
+
 async function init() {
   applyPreferences();
   applyUiLanguage();
   bindEvents();
 
-  const savedDbBooks = await loadSavedBooks();
+  const [savedDbBooks, extraBooks] = await Promise.all([
+    loadSavedBooks(),
+    loadExtraCatalogBooks(),
+  ]);
   for (const book of savedDbBooks) {
     state.savedFullBooks.set(book.id, book);
   }
+  state.extraCatalogBooks = extraBooks;
 
   renderHero();
   renderContinueShelf();
